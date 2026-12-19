@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sewage risk forecast</title>
+<meta name="claude:search" content="A prototype website that shows sewage spill risk for swimming and surf spots on the Chichester and West Sussex coast. Pick a beach on a map or list to see its risk level, the reasons, nearby storm overflows and a 96-hour rainfall chart. Deep sea-blue design with traffic-light risk badges, like a surf or water quality forecast app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f8,#0a1418);--card:light-dark(#fff,#11222a);--ink:light-dark(#10232b,#e6eef0);--mute:light-dark(#5b6d73,#93a6ac);--line:light-dark(#dbe3e5,#20363f);--sea:#0b3d4f;--sea2:#0f5068;--foam:#e8f4f6;--low:#2e9d74;--watch:#e9b824;--elev:#ee7a2b;--high:#dd3b33}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--watch);outline-offset:2px}
+.b{display:inline-block;font-weight:600;font-size:13px;padding:3px 10px;border-radius:99px;color:#10232b}
+.b.LOW{background:var(--low);color:#fff}.b.WATCH{background:var(--watch)}.b.ELEVATED{background:var(--elev)}.b.HIGH{background:var(--high);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--sea);color:var(--foam);padding-inline:max(5vw,16px)}
+header .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-height:60px}
+.logo{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:22px;color:#fff;text-decoration:none;display:flex;align-items:center;gap:8px}
+header nav{margin-left:auto;display:flex;gap:18px;flex-wrap:wrap}
+header nav a{color:var(--foam);text-decoration:none;font-size:15px;opacity:.85}
+header nav a:hover{opacity:1;text-decoration:underline}
+</style>
+<header><div class="wrap">
+  <a class="logo" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 15c3-3 5-3 8 0s5 3 8 0 5-3 6-1" fill="none" stroke="#7fd3e6" stroke-width="2.6" stroke-linecap="round"/><path d="M2 21c3-3 5-3 8 0s5 3 8 0 5-3 6-1" fill="none" stroke="#e9b824" stroke-width="2.6" stroke-linecap="round"/><circle cx="17" cy="7" r="3.2" fill="#e9b824"/></svg>Sewage risk forecast</a>
+  <nav><a href="#map">Map</a><a href="#spots">Spots</a><a href="#about">How it works</a></nav>
+</div></header>
+
+<style>
+.hero{background:var(--sea);color:var(--foam);padding-top:8px}
+.hero h1{font-size:clamp(32px,4.6vw,52px);color:#fff;max-width:20ch}
+.hero .sub{margin:12px 0 0;max-width:62ch;color:#bfdbe2}
+.proto{display:inline-block;margin-top:14px;font-size:13px;color:#bfdbe2;border:1px solid #2b6478;border-radius:6px;padding:4px 10px}
+.counts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.counts div{background:var(--sea2);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.counts strong{font-size:26px;color:#fff;font-family:"Sofia Sans Condensed",sans-serif}
+.mapbox{margin-top:22px;background:#0d4a60;border-radius:14px;padding:10px;position:relative}
+#map svg{display:block;width:100%;height:auto}
+#map .spot{cursor:pointer}
+#map text{font-family:"Instrument Sans",sans-serif}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#bfdbe2;padding:6px 6px 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+</style>
+<section class="hero band" id="top"><div class="wrap">
+  <h1 id="headline">No overflows are spilling on the Chichester coast, but rain is on the way</h1>
+  <p class="sub" id="subline"></p>
+  <span class="proto">Prototype using a real data snapshot taken Sat 19 Dec 2026, 00:07</span>
+  <div class="counts" id="counts"></div>
+  <div class="mapbox" id="map" aria-label="Map of spots and storm overflows">
+    <svg id="mapsvg" role="img" aria-label="Spots and storm overflows plotted to scale"></svg>
+    <div class="legend">
+      <span><i style="background:#ee7a2b"></i>Overflow spilled in last 48 h</span>
+      <span><i style="background:#10232b;box-shadow:0 0 0 1px #fff"></i>Spilled in last 30 days</span>
+      <span><i style="background:#8fa7ad"></i>Older or no record</span>
+      <span>Coastline simplified from OpenStreetMap data.</span>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.list h2,.detail h2{font-size:30px;margin-bottom:12px}
+.list ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list button{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:12px 14px;min-height:56px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.list button[aria-pressed=true]{border-color:var(--sea2);box-shadow:inset 4px 0 0 var(--sea2)}
+.list .nm{font-weight:600}
+.list .rn{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.star{color:var(--watch)}
+.detail{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px)}
+.dhead{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.dhead h2{margin:0;flex:1 1 220px}
+.save{background:none;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:8px 14px;min-height:44px}
+.save[aria-pressed=true]{background:var(--watch);color:#10232b;border-color:var(--watch)}
+.big{display:flex;align-items:center;gap:14px;margin:14px 0 6px}
+.big .b{font-size:18px;padding:6px 16px}
+.reasons{margin:8px 0 0;padding-left:20px}
+.reasons li{margin:4px 0}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 8px}
+.figs div{border-top:3px solid var(--sea2);padding-top:6px}
+.figs strong{display:block;font-family:"Sofia Sans Condensed",sans-serif;font-size:30px;line-height:1}
+.figs span{font-size:13px;color:var(--mute)}
+h3{font-size:22px;margin:24px 0 8px}
+#rain{width:100%;height:150px;display:block}
+.note{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.hist{border:1px dashed var(--line);border-radius:10px;padding:14px;color:var(--mute);font-size:15px}
+</style>
+<section class="band" id="spots"><div class="wrap main">
+  <div class="list">
+    <h2>Spots</h2>
+    <ul id="list"></ul>
+    <p class="note">Saved spots are kept in this browser only. In the app, saved spots will get alerts.</p>
+  </div>
+  <article class="detail" id="detail" aria-live="polite"></article>
+</div></section>
+
+<style>
+.about{background:var(--sea);color:var(--foam)}
+.about h2{font-size:clamp(28px,3.6vw,40px);color:#fff;margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.steps div{background:var(--sea2);border-radius:12px;padding:16px}
+.steps h3{color:#fff;margin:0 0 6px;font-size:21px}
+.steps p{margin:0;color:#cfe3e8;font-size:15px}
+.warn{margin-top:22px;background:#082f3d;border-left:4px solid var(--watch);padding:14px 16px;border-radius:6px;max-width:80ch}
+footer{font-size:13px;color:var(--mute);padding:20px max(5vw,16px)}
+footer a{color:inherit}
+</style>
+<section class="about band" id="about"><div class="wrap">
+  <h2>How the risk level is worked out</h2>
+  <div class="steps">
+    <div><h3>Live overflow monitors</h3><p>Every storm overflow in England has a monitor. Water companies publish when each one starts and stops, every few minutes.</p></div>
+    <div><h3>Distance to the spot</h3><p>Overflows within 3 km count. Spilling now: <b>high</b>. Stopped in the last 48 hours: <b>elevated</b>.</p></div>
+    <div><h3>Rain, past and forecast</h3><p>Heavy rain is what triggers spills. 10 mm or more forecast in 24 hours near overflows that spilled recently: <b>watch</b>.</p></div>
+    <div><h3>Learning over time</h3><p>Every check is logged. With a few months of history, each overflow gets its own rain threshold for real advance forecasts.</p></div>
+  </div>
+  <p class="warn"><b>A risk guide, not a safety guarantee.</b> Monitor data shows when an overflow is triggered, not measured water quality. Rivers and tides carry pollution further than 3 km, and offline monitors leave gaps. If in doubt, stay out, especially after heavy rain.</p>
+</div></section>
+<footer>Overflow data: Southern Water via the National Storm Overflow Hub. Rain: Open-Meteo (CC BY 4.0). Coastline: © OpenStreetMap contributors (ODbL), via geo-maps. Prototype, not for public use.</footer>
+
+<script>
+{
+const DATA = __DATA__;
+const LAND = __LAND__;
+const ORDER = ["HIGH","ELEVATED","WATCH","LOW"];
+const COL = {LOW:"#2e9d74",WATCH:"#e9b824",ELEVATED:"#ee7a2b",HIGH:"#dd3b33"};
+const WORD = {LOW:"Low risk",WATCH:"Watch",ELEVATED:"Elevated",HIGH:"High risk"};
+const spots = DATA.spots.slice().sort((a,b)=>ORDER.indexOf(a.level)-ORDER.indexOf(b.level));
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slug = n => "spot-"+n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-+$/,"");
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem("savedSpots")||"[]"); } catch(e) {}
+const store = () => { try { localStorage.setItem("savedSpots", JSON.stringify(saved)); } catch(e) {} };
+let cur = spots[0].name;
+
+/* summary */
+const n = l => spots.filter(s=>s.level===l).length;
+const active = DATA.overflows.filter(o=>o.status===1).length;
+const maxRain = Math.max(...spots.map(s=>s.rain.next24));
+document.getElementById("subline").textContent =
+  `${active===0?"None":active} of ${DATA.overflows.length} monitored overflows in the area ${active===1?"is":"are"} spilling. Up to ${maxRain} mm of rain is forecast in the next 24 hours, enough to set some off, so ${n("WATCH")} spots are on watch.`;
+document.getElementById("counts").innerHTML = ORDER.filter(n).map(l=>
+  `<div><span class="b ${l}">${WORD[l]}</span><strong>${n(l)}</strong></div>`).join("");
+
+/* map */
+const svg = document.getElementById("mapsvg");
+const B = {w:-1.12,e:-0.47,s:50.685,n:50.875}, K = Math.cos(50.78*Math.PI/180);
+const LBL = {"Hayling Island (Beachlands)":[0,26,"middle"],"West Wittering":[-4,-18,"end"],"East Wittering":[0,30,"middle"],"Bracklesham Bay":[8,-18,"start"],"Selsey (East Beach)":[0,30,"middle"],"Pagham":[-6,-18,"end"],"Bognor Regis":[8,-18,"start"],"Littlehampton":[0,30,"middle"]};
+function drawMap(){
+  const W = svg.clientWidth || 800, sc = W/((B.e-B.w)*K), H = Math.round((B.n-B.s)*sc);
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const X = lon => (lon-B.w)*K*sc, Y = lat => (B.n-lat)*sc;
+  const km = sc/111.2, sel = spots.find(s=>s.name===cur);
+  const small = W < 560;
+  let h = `<rect width="${W}" height="${H}" fill="#0d4a60"/>`;
+  h += `<path d="${LAND.map(p=>p.map(r=>"M"+r.map(([lo,la])=>X(lo).toFixed(1)+","+Y(la).toFixed(1)).join("L")+"Z").join("")).join("")}" fill="#e4e9dc" fill-rule="evenodd" stroke="#b9c7bb" stroke-width="1" stroke-linejoin="round"/>`;
+  h += `<circle cx="${X(sel.lon)}" cy="${Y(sel.lat)}" r="${3*km}" fill="rgba(16,35,43,.06)" stroke="#10232b" stroke-dasharray="4 5" stroke-width="1.2"/>`;
+  for (const o of DATA.overflows){
+    const c = o.status===1?"#dd3b33":(o.endedH!=null&&o.endedH<=48)?"#ee7a2b":(o.endedH!=null&&o.endedH<=720)?"#10232b":"#8fa7ad";
+    h += `<circle cx="${X(o.lon).toFixed(1)}" cy="${Y(o.lat).toFixed(1)}" r="3.6" fill="${c}" stroke="#fff" stroke-width=".8"><title>${esc(o.id)}: ${esc(o.water)}</title></circle>`;
+  }
+  for (const s of spots){
+    const x=X(s.lon), y=Y(s.lat), [dx,dy,a] = LBL[s.name]||[0,-16,"middle"], on = s.name===cur;
+    const label = small ? s.name.replace(/ \(.*\)/,"") : s.name;
+    const showL = !small || on, ty = y + dy + (on && dy<0 ? -4 : 0);
+    const anc = small ? (x > W-70 ? "end" : x < 70 ? "start" : "middle") : a, tx = small ? x : x+dx;
+    h += `<g class="spot" tabindex="0" role="button" aria-label="${esc(s.name)}, ${WORD[s.level]}" data-n="${esc(s.name)}">
+      <circle cx="${x}" cy="${y}" r="${on?13:10}" fill="${COL[s.level]}" stroke="${on?"#fff":"#0b3d4f"}" stroke-width="${on?3:2}"/>
+      ${showL?`<text x="${tx}" y="${small?y-20:ty}" text-anchor="${anc}" fill="#10232b" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-size="${small?12:13}" font-weight="${on?600:500}">${esc(label)}</text>`:""}</g>`;
+  }
+  const bar = 5*km, bx = W-bar-16, by = H-14;
+  h += `<line x1="${bx}" y1="${by}" x2="${bx+bar}" y2="${by}" stroke="#e8f4f6" stroke-width="2"/><text x="${bx+bar/2}" y="${by-6}" text-anchor="middle" fill="#bfdbe2" font-size="12">5 km</text>`;
+  h += `<text x="12" y="20" fill="#10232b" font-size="12">N ↑</text>`;
+  svg.innerHTML = h;
+}
+const ro = new ResizeObserver(drawMap); ro.observe(svg);
+svg.addEventListener("click", e => { const g = e.target.closest(".spot"); if (g) pick(g.dataset.n, true); });
+svg.addEventListener("keydown", e => { const g = e.target.closest(".spot"); if (g && (e.key==="Enter"||e.key===" ")) { e.preventDefault(); pick(g.dataset.n, true); } });
+
+/* list */
+function drawList(){
+  document.getElementById("list").innerHTML = spots.map(s=>
+    `<li><button type="button" data-n="${esc(s.name)}" aria-pressed="${s.name===cur}">
+      <span class="nm">${saved.includes(s.name)?'<span class="star" aria-label="saved">★</span> ':""}${esc(s.name)}</span>
+      <span class="b ${s.level}">${WORD[s.level]}</span>
+      <span class="rn">${s.rain.next24} mm rain next 24 h · ${s.nearby.length} overflow${s.nearby.length===1?"":"s"} within 3 km</span></button></li>`).join("");
+}
+document.getElementById("list").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pick(b.dataset.n, true); });
+
+/* detail */
+function ago(h){ if (h==null) return "no record"; if (h<1) return "under 1 h ago"; if (h<48) return h+" h ago"; const d=Math.round(h/24); return d<60? d+" days ago" : Math.round(d/30.4)+" months ago"; }
+function drawDetail(){
+  const s = spots.find(x=>x.name===cur), isSaved = saved.includes(s.name);
+  const rows = s.nearby.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.water)}</td><td class="n">${o.dist} km</td><td>${o.status===1?"<b>Spilling now</b>":o.status===-1?"Monitor offline":esc(ago(o.endedH))}</td></tr>`).join("");
+  document.getElementById("detail").innerHTML = `
+    <div class="dhead"><h2>${esc(s.name)}</h2>
+      <button type="button" class="save" id="save" aria-pressed="${isSaved}">${isSaved?"★ Saved":"☆ Save spot"}</button></div>
+    <div class="big"><span class="b ${s.level}">${WORD[s.level]}</span><span class="note">as of Sat 19 Dec, 00:07</span></div>
+    <ul class="reasons">${s.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+    <div class="figs">
+      <div><strong>${s.rain.past48}</strong><span>mm rain, last 48 h</span></div>
+      <div><strong>${s.rain.next24}</strong><span>mm forecast, next 24 h</span></div>
+      <div><strong>${s.nearby.filter(o=>o.status===1).length}</strong><span>overflows spilling within 3 km</span></div>
+    </div>
+    <h3>Rain, 48 hours either side of now</h3>
+    <svg id="rain" role="img" aria-label="Hourly rainfall chart"></svg>
+    <h3>Overflows within 3 km</h3>
+    ${s.nearby.length ? `<div class="scroll"><table><thead><tr><th>Overflow</th><th>Drains into</th><th class="n">Distance</th><th>Last spill ended</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<p class="note">None within 3 km. Overflows further away, or upstream in a harbour or river, can still affect the water here. Mapping that is the next step.</p>`}
+    <h3>Spill history</h3>
+    <div class="hist">A chart of spill days for this spot will appear here once the hourly logging has built up history.</div>`;
+  document.getElementById("save").onclick = () => {
+    saved = saved.includes(s.name) ? saved.filter(x=>x!==s.name) : saved.concat(s.name);
+    store(); drawList(); drawDetail();
+  };
+  drawRain(s);
+}
+function drawRain(s){
+  const el = document.getElementById("rain"); if (!el) return;
+  const W = el.clientWidth || 600, H = 150, pad = 22, p = s.hourly, max = Math.max(2, ...p);
+  const bw = (W-8)/p.length, css = getComputedStyle(document.body);
+  let h = "";
+  p.forEach((v,i)=>{ const bh = (v/max)*(H-pad-18); h += `<rect x="${(4+i*bw).toFixed(1)}" y="${(H-pad-bh).toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${bh.toFixed(1)}" fill="${i<48?"#7a9aa3":"#0f7fa0"}"/>`; });
+  const nx = 4+48*bw;
+  h += `<line x1="${nx}" y1="10" x2="${nx}" y2="${H-pad}" stroke="currentColor" stroke-dasharray="3 3"/>`;
+  h += `<line x1="0" y1="${H-pad}" x2="${W}" y2="${H-pad}" stroke="currentColor" opacity=".25"/>`;
+  h += `<text x="4" y="${H-5}" font-size="12" fill="currentColor" opacity=".7">48 h ago</text><text x="${nx}" y="${H-5}" font-size="12" text-anchor="middle" fill="currentColor">Now</text><text x="${W-4}" y="${H-5}" font-size="12" text-anchor="end" fill="currentColor" opacity=".7">+48 h</text>`;
+  h += `<text x="${nx+6}" y="20" font-size="12" fill="currentColor" opacity=".7">Forecast</text><text x="${nx-6}" y="20" font-size="12" text-anchor="end" fill="currentColor" opacity=".7">Observed</text>`;
+  h += `<text x="${W-4}" y="12" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">peak ${max} mm/h</text>`;
+  el.setAttribute("viewBox",`0 0 ${W} ${H}`); el.innerHTML = h;
+}
+const rro = new ResizeObserver(()=>{ const s = spots.find(x=>x.name===cur); drawRain(s); });
+
+function pick(name, setHash){
+  if (!spots.some(s=>s.name===name)) return;
+  cur = name; drawMap(); drawList(); drawDetail();
+  const r = document.getElementById("rain"); if (r) rro.observe(r);
+  if (setHash) history.replaceState(null, "", "#"+slug(name));
+}
+function fromHash(){ const s = spots.find(x=>"#"+slug(x.name)===location.hash); if (s) pick(s.name, false); }
+addEventListener("hashchange", fromHash);
+pick(cur, false); fromHash();
+}
+</script>
+</body>
+</html>

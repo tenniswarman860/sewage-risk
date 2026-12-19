@@ -8,6 +8,12 @@ Newest first. Each build session adds an entry: what was done, what's next, and 
 - Decide when the website goes public (GitHub Pages or other hosting).
 - Before any public or commercial launch: paid weather data plan (Open-Meteo free tier is non-commercial).
 
+## 2026-12-19 afternoon (with Will)
+
+- **Logger schedule fix:** GitHub was only starting runs every ~6 hours. Each run now stays alive ~5.5 hours and logs hourly itself (`.github/workflows/log.yml`). First looped run started 15:31 UTC and logged successfully.
+- **Prototype map now has a coastline**, simplified from OpenStreetMap land polygons (npm package `@geo-maps/earth-lands-100m`, ODbL; clipped with `site/prototype/clip_coastline.py`). Artifacts can't load map tiles, so the coastline is embedded. It's coarse: proper tiles (Leaflet + OSM) come when the site has its own hosting.
+- Prototype source saved in `site/prototype/` (template, frozen snapshot, coastline). Build with: replace `__DATA__` and `__LAND__` in the template.
+
 ## 2026-12-19: setup (with Will)
 
 - Researched data sources; chose sewage forecast over planning alerts.
