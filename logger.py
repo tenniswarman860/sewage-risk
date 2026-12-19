@@ -89,8 +89,22 @@ def fetch_company(company, layer_url):
 # https://www.scottishwater.co.uk/Help-and-Resources/Open-Data/Overflow-Map-Data
 # --------------------------------------------------------------------------
 SCOTTISH_WATER_URL = "https://api.scottish-water.co.uk/overflow-event-monitoring/v1/near-real-time"
-# OVERFLOW_STATUS_ID -> our status ("1" spilling, "0" not, "-1" offline/unknown)
-SCOTTISH_STATUS = {"3": "1", "14": "0", "15": "0", "16": "-1"}
+# OVERFLOW_STATUS_ID -> our status ("1" spilling, "0" not, "-1" offline/unknown).
+# The docs say 3 = overflowing, but the live data (Dec 2026) uses 13 ("OF - Overflowing").
+SCOTTISH_STATUS = {"3": "1", "13": "1", "14": "0", "15": "0", "16": "-1"}
+
+
+def scottish_status(status_id, description):
+    if status_id in SCOTTISH_STATUS:
+        return SCOTTISH_STATUS[status_id]
+    d = str(description or "").lower()   # unknown code: fall back on the wording
+    if "no data" in d:
+        return "-1"
+    if "recent" in d or "no overflow" in d:
+        return "0"
+    if "overflowing" in d:
+        return "1"
+    return "-1"
 _DT_FORMATS = ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M",
                "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%Y-%m-%d")
 
@@ -170,7 +184,7 @@ def parse_scottish(data, company="Scottish Water"):
         status_id = "" if status_id is None else str(status_id).split(".")[0]
         start = parse_utc(a.get("OVERFLOW_START_DATETIME"))
         end = parse_utc(a.get("OVERFLOW_END_DATETIME"))
-        status = SCOTTISH_STATUS.get(status_id, "-1")
+        status = scottish_status(status_id, a.get("OVERFLOW_STATUS_DESCRIPTION"))
         rows.append({
             "company": company,
             "id": rid,
