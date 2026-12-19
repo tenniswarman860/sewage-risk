@@ -186,8 +186,56 @@ def parse_scottish(data, company="Scottish Water"):
     return rows
 
 
-def fetch_scottish(company="Scottish Water", url=SCOTTISH_WATER_URL):
-    return parse_scottish(sr.fetch_json(url, timeout=90), company)
+# Fallback: the same data as an ArcGIS feature service, listed on data.gov.uk
+# ("Scottish Water Overflow Map Data", Open Government Licence).
+SCOTTISH_WATER_ARCGIS = ("https://services3.arcgis.com/SClJFeTjrkPbtMzT/arcgis/rest/services/"
+                         "Scottish_Water_Overflow_Map_Data/FeatureServer")
+
+
+def arcgis_attributes(service_url):
+    """Every feature's attributes from the first layer of an ArcGIS feature service."""
+    svc = sr.fetch_json(service_url, {"f": "json"})
+    if "error" in svc:
+        raise RuntimeError(svc["error"])
+    layers = svc.get("layers") or [{"id": 0}]
+    layer_url = f"{service_url}/{layers[0]['id']}"
+    meta = sr.fetch_json(layer_url, {"f": "json"})
+    if "error" in meta:
+        raise RuntimeError(meta["error"])
+    oid = meta.get("objectIdField") or "OBJECTID"
+    page = int(meta.get("maxRecordCount") or 1000)
+    out, offset = [], 0
+    while True:
+        data = sr.fetch_json(layer_url + "/query", {
+            "f": "json", "where": "1=1", "outFields": "*", "returnGeometry": "false",
+            "orderByFields": oid, "resultOffset": offset, "resultRecordCount": page,
+        }, timeout=60)
+        if "error" in data:
+            raise RuntimeError(data["error"])
+        feats = data.get("features", [])
+        out.extend(f.get("attributes", {}) for f in feats)
+        if not feats or (len(feats) < page and not data.get("exceededTransferLimit")):
+            break
+        offset += len(feats)
+    return out
+
+
+def _checked(rows, data, source):
+    if not rows:
+        recs = _records(data) if not isinstance(data, list) else data
+        keys = sorted(recs[0].keys())[:40] if recs and isinstance(recs[0], dict) else []
+        raise RuntimeError(f"{source}: no usable overflows; fields seen: {keys}")
+    return rows
+
+
+def fetch_scottish(company="Scottish Water"):
+    try:
+        data = sr.fetch_json(SCOTTISH_WATER_URL, timeout=90)
+        return _checked(parse_scottish(data, company), data, "API")
+    except Exception as e:
+        print(f"WARNING: Scottish Water API failed ({e}); trying ArcGIS service", file=sys.stderr)
+    attrs = arcgis_attributes(SCOTTISH_WATER_ARCGIS)
+    return _checked(parse_scottish(attrs, company), attrs, "ArcGIS")
 
 
 # England's feeds (ArcGIS) plus adapters for feeds with their own format.
@@ -228,13 +276,14 @@ def classify(old, new):
 
 def dry_run():
     """Fetch every feed and print what would be logged, without writing anything."""
-    try:
-        raw = sr.fetch_json(SCOTTISH_WATER_URL, timeout=90)
-        top = list(raw.keys())[:10] if isinstance(raw, dict) else f"list[{len(raw)}]"
-        print("Scottish Water raw: top level", top)
-        print("   first record:", json.dumps(_records(raw)[0])[:1500])
-    except Exception as e:
-        print(f"Scottish Water raw: FAILED {type(e).__name__}: {e}")
+    for name, get in (("API", lambda: _records(sr.fetch_json(SCOTTISH_WATER_URL, timeout=90))),
+                      ("ArcGIS", lambda: arcgis_attributes(SCOTTISH_WATER_ARCGIS))):
+        try:
+            recs = get()
+            print(f"Scottish Water {name} raw: {len(recs)} records; first:",
+                  json.dumps(recs[0], default=str)[:1500] if recs else None)
+        except Exception as e:
+            print(f"Scottish Water {name} raw: FAILED {type(e).__name__}: {e}")
     for company, fetch in all_feeds().items():
         try:
             rows = fetch()
