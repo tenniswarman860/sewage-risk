@@ -41,6 +41,11 @@ RUN_FIELDS = ["run_at", "feeds_ok", "feeds_failed", "overflows", "spilling", "of
 RAIN_FIELDS = ["run_at", "spot", "past48_mm", "next24_mm", "next48_mm"]
 
 
+# A feed returning fewer than this share of its last known overflows is
+# treated as a failed (partial) response for that hour.
+SHRINK_LIMIT = 0.9
+
+
 def iso(d):
     return d.isoformat(timespec="seconds") if d else ""
 
@@ -76,11 +81,12 @@ def fetch_company(company, layer_url):
                 "lon": "" if a.get("Longitude") is None else round(float(a["Longitude"]), 6),
                 "water": (a.get("ReceivingWaterCourse") or "").strip().title(),
             })
-        if len(feats) < page and not data.get("exceededTransferLimit"):
-            break
-        offset += len(feats)
+        # Keep paging until an empty page: some servers return fewer rows than
+        # maxRecordCount per page without flagging exceededTransferLimit
+        # (Yorkshire Water once returned exactly 1,000 of 2,177).
         if not feats:
             break
+        offset += len(feats)
     return rows
 
 
@@ -228,7 +234,7 @@ def arcgis_attributes(service_url):
             raise RuntimeError(data["error"])
         feats = data.get("features", [])
         out.extend(f.get("attributes", {}) for f in feats)
-        if not feats or (len(feats) < page and not data.get("exceededTransferLimit")):
+        if not feats:   # page until empty (see fetch_company)
             break
         offset += len(feats)
     return out
@@ -322,10 +328,19 @@ def main():
     stamp = iso(now)
     old = {(r["company"], r["id"]): r for r in read_csv(STATE)}
 
+    known_counts = {}
+    for key in old:
+        known_counts[key[0]] = known_counts.get(key[0], 0) + 1
+
     current, ok, failed = {}, [], []
     for company, fetch in all_feeds().items():
         try:
-            for r in fetch():
+            rows = fetch()
+            before = known_counts.get(company, 0)
+            if before and len(rows) < SHRINK_LIMIT * before:
+                raise RuntimeError(f"returned only {len(rows)} of {before} known overflows "
+                                   "(partial response?)")
+            for r in rows:
                 current[(company, r["id"])] = {k: str(v) for k, v in r.items()}
             ok.append(company)
         except Exception as e:
