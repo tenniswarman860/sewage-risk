@@ -280,8 +280,12 @@ def dry_run():
                       ("ArcGIS", lambda: arcgis_attributes(SCOTTISH_WATER_ARCGIS))):
         try:
             recs = get()
-            print(f"Scottish Water {name} raw: {len(recs)} records; first:",
-                  json.dumps(recs[0], default=str)[:1500] if recs else None)
+            codes = {}
+            for r in recs:
+                k = f"{r.get('OVERFLOW_STATUS_ID')} {r.get('OVERFLOW_STATUS_DESCRIPTION')}"
+                codes[k] = codes.get(k, 0) + 1
+            print(f"Scottish Water {name} raw: {len(recs)} records; status codes: {codes}")
+            print("   first:", json.dumps(recs[0], default=str)[:1500] if recs else None)
         except Exception as e:
             print(f"Scottish Water {name} raw: FAILED {type(e).__name__}: {e}")
     for company, fetch in all_feeds().items():
