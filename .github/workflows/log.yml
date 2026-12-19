@@ -1,9 +1,12 @@
 name: Hourly overflow log
 
+# GitHub's scheduler often runs new projects' jobs hours late, so each run
+# stays alive for up to ~5.5 hours and logs once an hour by itself. The
+# schedule just makes sure a new run starts when the last one ends.
 on:
   schedule:
-    - cron: "17 * * * *"   # every hour at :17 (UTC)
-  workflow_dispatch: {}    # lets you run it by hand from the Actions tab
+    - cron: "17 * * * *"
+  workflow_dispatch: {}
 
 permissions:
   contents: write
@@ -15,7 +18,7 @@ concurrency:
 jobs:
   log:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
 
@@ -23,18 +26,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch overflow and rain data
-        run: python logger.py
-
-      - name: Save new data to the repository
+      - name: Log every hour for up to ~5.5 hours
         run: |
           git config user.name "overflow-logger"
           git config user.email "overflow-logger@users.noreply.github.com"
-          git add data
-          if git diff --cached --quiet; then
-            echo "No changes to save."
-          else
-            git commit -m "Log $(date -u +'%Y-%m-%d %H:%M') UTC"
-            git pull --rebase --quiet
-            git push
-          fi
+          end=$(( $(date +%s) + 5*3600 + 20*60 ))
+          while true; do
+            git pull --rebase --quiet || true
+            python logger.py || echo "Logger failed this hour"
+            git add data
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Log $(date -u +'%Y-%m-%d %H:%M') UTC"
+              for try in 1 2 3; do
+                git pull --rebase --quiet && git push --quiet && break
+                sleep 20
+              done
+            fi
+            next=$(( $(date +%s) + 3600 ))
+            [ "$next" -gt "$end" ] && break
+            sleep 3600
+          done
