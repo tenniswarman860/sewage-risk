@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Hourly logger for storm overflow activity across England.
+Hourly logger for storm overflow activity across England and Scotland.
 
 Each run:
   1. downloads the current state of every monitored storm overflow from the
-     nine English water companies' live feeds (about 14,000 overflows)
+     nine English water companies' live feeds (about 14,000 overflows) and
+     Scottish Water's near real-time API
   2. compares it with the previous run (data/state.csv)
   3. appends anything that changed (a spill started, stopped, or a new
      overflow appeared) to data/events/YYYY-MM.csv
@@ -16,6 +17,8 @@ Historical rainfall at any overflow can be fetched afterwards from
 Open-Meteo's archive, so it isn't logged here.
 
 Usage:  python3 logger.py            (standard library only)
+        python3 logger.py --dry-run  (fetch and print a summary plus sample
+                                      rows per feed; writes nothing)
 """
 
 import csv
@@ -81,6 +84,119 @@ def fetch_company(company, layer_url):
     return rows
 
 
+# --------------------------------------------------------------------------
+# Scottish Water (near real-time API, open licence, no key, times in UTC)
+# https://www.scottishwater.co.uk/Help-and-Resources/Open-Data/Overflow-Map-Data
+# --------------------------------------------------------------------------
+SCOTTISH_WATER_URL = "https://api.scottish-water.co.uk/overflow-event-monitoring/v1/near-real-time"
+# OVERFLOW_STATUS_ID -> our status ("1" spilling, "0" not, "-1" offline/unknown)
+SCOTTISH_STATUS = {"3": "1", "14": "0", "15": "0", "16": "-1"}
+_DT_FORMATS = ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M",
+               "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%Y-%m-%d")
+
+
+def parse_utc(value):
+    """Datetime from an ISO-ish string or epoch number (UTC); None if blank or unreadable."""
+    if value in (None, "", 0):
+        return None
+    if isinstance(value, (int, float)):
+        return sr.ms_to_dt(value if value > 1e11 else value * 1000)
+    text = str(value).strip()
+    if not text or text.lower() in ("null", "none"):
+        return None
+    try:
+        d = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        d = None
+        core = text.split(".")[0].rstrip("Z")
+        for fmt in _DT_FORMATS:
+            try:
+                d = dt.datetime.strptime(core, fmt)
+                break
+            except ValueError:
+                pass
+        if d is None:
+            return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.astimezone(dt.timezone.utc).replace(microsecond=0)
+
+
+def _records(data):
+    """The list of overflow records, whatever wrapper the API uses."""
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("results", "data", "items", "value", "features"):
+            if key in data:
+                inner = data[key]
+                if isinstance(inner, dict):
+                    return _records(inner) if any(k in inner for k in ("results", "data", "items")) else [inner]
+                return _records(inner)
+        if "ASSET_ID" in data:
+            return [data]
+    raise RuntimeError(f"unexpected Scottish Water response: {str(data)[:200]}")
+
+
+def _num(value):
+    try:
+        return round(float(value), 6)
+    except (TypeError, ValueError):
+        return ""
+
+
+def parse_scottish(data, company="Scottish Water"):
+    recs = []
+    for rec in _records(data):
+        if isinstance(rec, dict) and "attributes" in rec:   # just in case it is ever GeoJSON-ish
+            rec = rec["attributes"]
+        if not isinstance(rec, dict):
+            continue
+        a = {str(k).upper(): v for k, v in rec.items()}
+        if a.get("ASSET_ID") in (None, ""):
+            continue
+        recs.append(a)
+    # an asset can in principle have more than one monitored outlet
+    counts = {}
+    for a in recs:
+        counts[str(a["ASSET_ID"])] = counts.get(str(a["ASSET_ID"]), 0) + 1
+    rows = []
+    for a in recs:
+        rid = str(a["ASSET_ID"]).strip()
+        if counts[rid] > 1:
+            point = str(a.get("SW_UNIQUE_MEASUREMENT_POINT_DESCRIPTION") or a.get("LICENCE_NUMBER") or "").strip()
+            rid = f"{rid}|{point}"
+        status_id = a.get("OVERFLOW_STATUS_ID")
+        status_id = "" if status_id is None else str(status_id).split(".")[0]
+        start = parse_utc(a.get("OVERFLOW_START_DATETIME"))
+        end = parse_utc(a.get("OVERFLOW_END_DATETIME"))
+        status = SCOTTISH_STATUS.get(status_id, "-1")
+        rows.append({
+            "company": company,
+            "id": rid,
+            "status": status,
+            # no explicit "status since"; best available is the spill start/end
+            "status_start": iso(start if status == "1" else end),
+            "event_start": iso(start),
+            "event_end": iso(end) if status != "1" else "",
+            "lat": _num(a.get("DISCHARGE_OVERFLOW_LOCATION_LATITUDE")),
+            "lon": _num(a.get("DISCHARGE_OVERFLOW_LOCATION_LONGITUDE")),
+            "water": str(a.get("RECEIVING_WATER") or "").strip().title(),
+        })
+    return rows
+
+
+def fetch_scottish(company="Scottish Water", url=SCOTTISH_WATER_URL):
+    return parse_scottish(sr.fetch_json(url, timeout=90), company)
+
+
+# England's feeds (ArcGIS) plus adapters for feeds with their own format.
+def all_feeds():
+    feeds = {c: (lambda c=c, u=u: fetch_company(c, u)) for c, u in sr.FEEDS.items()}
+    feeds["Scottish Water"] = fetch_scottish
+    return feeds
+
+
 def read_csv(path):
     if not path.exists():
         return []
@@ -110,16 +226,39 @@ def classify(old, new):
     return None
 
 
+def dry_run():
+    """Fetch every feed and print what would be logged, without writing anything."""
+    try:
+        raw = sr.fetch_json(SCOTTISH_WATER_URL, timeout=90)
+        top = list(raw.keys())[:10] if isinstance(raw, dict) else f"list[{len(raw)}]"
+        print("Scottish Water raw: top level", top)
+        print("   first record:", json.dumps(_records(raw)[0])[:1500])
+    except Exception as e:
+        print(f"Scottish Water raw: FAILED {type(e).__name__}: {e}")
+    for company, fetch in all_feeds().items():
+        try:
+            rows = fetch()
+            st = [r["status"] for r in rows]
+            print(f"{company}: {len(rows)} overflows, {st.count('1')} spilling, "
+                  f"{st.count('-1')} offline, {sum(1 for r in rows if r['lat'] == '')} without location")
+            for r in rows[:3]:
+                print("   ", json.dumps(r))
+        except Exception as e:
+            print(f"{company}: FAILED {type(e).__name__}: {e}")
+
+
 def main():
+    if "--dry-run" in sys.argv:
+        return dry_run()
     t0 = time.time()
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     stamp = iso(now)
     old = {(r["company"], r["id"]): r for r in read_csv(STATE)}
 
     current, ok, failed = {}, [], []
-    for company, url in sr.FEEDS.items():
+    for company, fetch in all_feeds().items():
         try:
-            for r in fetch_company(company, url):
+            for r in fetch():
                 current[(company, r["id"])] = {k: str(v) for k, v in r.items()}
             ok.append(company)
         except Exception as e:
@@ -134,11 +273,13 @@ def main():
         sys.exit("All feeds failed; nothing logged.")
 
     events = []
+    known = {key[0] for key in old}   # companies seen before
     for key, r in current.items():
         if key[0] not in ok:
             continue
         change = classify(old.get(key), r)
-        if change and not (change == "new" and not old):   # first run: no flood of "new"
+        # a company's first run (or the very first run): no flood of "new"
+        if change and not (change == "new" and key[0] not in known):
             events.append({"run_at": stamp, "change": change, **r})
     append_csv(DATA / "events" / f"{now:%Y-%m}.csv", EVENT_FIELDS, events)
 
