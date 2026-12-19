@@ -8,7 +8,8 @@ A UK website (later an app) that **forecasts** sewage and water-quality risk for
 
 ## Current assets
 
-- `logger.py`: runs hourly on GitHub Actions (`.github/workflows/log.yml`). Logs changes in ~14,200 English storm overflows (9 water companies) to `data/events/YYYY-MM.csv`, current state to `data/state.csv`, a summary per run to `data/runs.csv`, and spot rainfall to `data/rain/`.
+- `logger.py`: runs hourly on GitHub Actions (`.github/workflows/log.yml`). Logs changes in ~14,200 English storm overflows (9 water companies) plus ~2,000 Scottish Water overflows to `data/events/YYYY-MM.csv`, current state to `data/state.csv`, a summary per run to `data/runs.csv`, and spot rainfall to `data/rain/`.
+- `logger.py --dry-run` and the manual "Check feeds (dry run)" workflow print what every feed returns without logging anything.
 - `sewage_risk.py`: spot risk scoring (HIGH / ELEVATED / WATCH / LOW) from nearby overflows (3 km) plus rainfall. Holds `FEEDS` and `SPOTS`.
 - Prototype website: a Claude artifact, slug `42029af4-9b3e-4538-833a-47da2c6e1b4f` (8 Sussex spots, frozen snapshot from 19 Dec 2026). Source will move into `site/` in this repo.
 - Roadmap whiteboard: Claude artifact, slug `4ffd4e4d-ed87-478e-94c7-3fac887fe002`.
@@ -17,7 +18,7 @@ A UK website (later an app) that **forecasts** sewage and water-quality risk for
 
 **Priority decision (19 Dec 2026, Will):** the whole case for this service is *forecasting* spills before they happen. Surfers Against Sewage's free app (200k+ users) already covers live spill alerts, a UK-wide live map and surf conditions. So proving that forecasts work comes first; website polish and UK coverage come after.
 
-1. **Scotland feed.** Add Scottish Water's public near real-time API (`https://api.scottish-water.co.uk/overflow-event-monitoring/v1/near-real-time`, open licence, no key, UTC times) to `logger.py` as its own adapter. Cheap, and adds history. Keep the England feeds untouched.
+1. ~~**Scotland feed.**~~ Done 19 Dec 2026 (the API host below doesn't resolve, so the logger uses the ArcGIS copy listed on data.gov.uk). Original brief: Add Scottish Water's public near real-time API (`https://api.scottish-water.co.uk/overflow-event-monitoring/v1/near-real-time`, open licence, no key, UTC times) to `logger.py` as its own adapter. Cheap, and adds history. Keep the England feeds untouched.
 2. **Forecast feasibility tooling (build now, evaluate later).** Write `analysis/` scripts that:
    - turn the logged events into a clean spill history per overflow (start, stop, duration), handling missed hours and `event_update` rows
    - fetch past hourly rainfall at each overflow from the Open-Meteo archive/historical API (batch nearby overflows; stay well inside free-tier limits)

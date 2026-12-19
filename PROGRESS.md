@@ -8,6 +8,17 @@ Newest first. Each build session adds an entry: what was done, what's next, and 
 - Decide when the website goes public (GitHub Pages or other hosting).
 - Mid-January 2027: read the forecast go/no-go summary and decide direction (standalone product, partnership pitch to Surfers Against Sewage, B2B focus, or stop).
 - Before any public or commercial launch: paid weather data plan (Open-Meteo free tier is non-commercial).
+- **Helpful for the next steps (optional):** build sessions can't reach data websites directly; only GitHub's hourly job can. Roadmap item 2 (fetching past rain from Open-Meteo) and item 4 (official bathing water list) would go much faster if Will allowed these sites for Claude's cloud sessions (claude.ai → Settings → Capabilities): `archive-api.open-meteo.com`, `api.open-meteo.com`, `environment.data.gov.uk`, `services3.arcgis.com`. Without it, those fetches have to be built into GitHub workflows.
+- Optional, low priority: Scottish Water's documented overflow API address (api.scottish-water.co.uk) no longer resolves. We use their data.gov.uk copy instead, which works fine. Will could mention it to Scottish Water (opendata@scottishwater.co.uk) if he's ever in touch.
+
+## 2026-12-19 late evening (scheduled build session)
+
+- **Scotland added (roadmap item 1 done).** The logger now also records Scottish Water's ~2,035 monitored overflows every hour (first real run 20:32 UTC: 10/10 feeds, 16,249 overflows). The documented API host doesn't resolve, so it falls back to the same data published as an ArcGIS service on data.gov.uk (Open Government Licence; credit "Scottish Water"). Status mapping: 13 "Overflowing" (the docs wrongly say 3) → spilling, 14 recent / 15 none → not spilling, 16 "no data" → unknown. Unknown codes fall back on the wording, otherwise unknown (never green). First evening: 77 Scottish overflows spilling, 255 with no data.
+- **Logger bug found and fixed.** At 20:33 Yorkshire Water's feed returned only its first 1,000 of 2,177 overflows and the logger accepted it. Now it keeps paging until an empty page, and a feed that suddenly returns under 90% of its usual overflows counts as failed for that hour (last state kept). The 1,177 dropped Yorkshire overflows were restored to `data/state.csv`. (The 20:33 events file is otherwise fine; Yorkshire changes for those overflows between 20:32 and the next good run may be missing.)
+- **New check tool:** `python3 logger.py --dry-run` and a manual "Check feeds (dry run)" workflow print what every feed returns (counts, sample rows, Scottish status codes) without logging anything.
+- Tested all of this against mocked feeds (Scotland on/off, API vs fallback, odd field names, short pages, shrinking feeds) and with the dry-run workflow on GitHub.
+- Website unchanged, so no new review snapshot.
+- **Next:** roadmap item 2 (forecast feasibility tooling): start with `analysis/spills.py` to turn `data/events/` into a clean spill history per overflow (works offline on the logged data), then rain fetching and the first model. Also check in the next session that Scottish spill starts/stops are appearing in `data/events/`.
 
 ## 2026-12-19 evening (with Will)
 
