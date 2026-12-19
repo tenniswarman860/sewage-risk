@@ -1,0 +1,36 @@
+# Sewage risk forecast: build plan
+
+This file is the brief for every build session. Read it fully before starting work, then read PROGRESS.md.
+
+## What we're building
+
+A UK website (later an app) that **forecasts** sewage and water-quality risk for swim and surf spots: like checking the surf or the weather, rather than an alarm once a spill has already happened. Owner: Will. Positioning: honest, well designed, predictive. Basic safety information stays free. Money later from organisations (surf schools, swim and triathlon events, councils), premium extras, or grants and partnerships.
+
+## Current assets
+
+- `logger.py`: runs hourly on GitHub Actions (`.github/workflows/log.yml`). Logs changes in ~14,200 English storm overflows (9 water companies) to `data/events/YYYY-MM.csv`, current state to `data/state.csv`, a summary per run to `data/runs.csv`, and spot rainfall to `data/rain/`.
+- `sewage_risk.py`: spot risk scoring (HIGH / ELEVATED / WATCH / LOW) from nearby overflows (3 km) plus rainfall. Holds `FEEDS` and `SPOTS`.
+- Prototype website: a Claude artifact, slug `42029af4-9b3e-4538-833a-47da2c6e1b4f` (8 Sussex spots, frozen snapshot from 19 Dec 2026). Source will move into `site/` in this repo.
+- Roadmap whiteboard: Claude artifact, slug `4ffd4e4d-ed87-478e-94c7-3fac887fe002`.
+
+## Roadmap (work through in order; one or two items per session)
+
+1. **Scotland feed.** Add Scottish Water's public near real-time API (`https://api.scottish-water.co.uk/overflow-event-monitoring/v1/near-real-time`, open licence, no key, UTC times) to `logger.py` as its own adapter. Keep the England feeds untouched.
+2. **Official spots.** Build `spots/bathing_waters.csv` (id, name, nation, lat, lon, type coastal/inland) from the official designated bathing water lists: England via the EA Bathing Water Quality API (environment.data.gov.uk/bwq); Wales (NRW), Scotland (SEPA) and NI (DAERA) where machine-readable lists can be found. Make `sewage_risk.py` and the logger read spots from this file (keep Will's 8 Sussex spots too, in `spots/custom.csv`). Watch Open-Meteo call volume: share rain lookups between nearby spots, and never more than about 300k calls a month on the free tier.
+3. **Live site data.** After each hourly run, write `site/data/latest.json`: per-spot risk, reasons, nearby overflows, rain. Keep it compact.
+4. **Website in the repo.** Move the prototype into `site/` (static HTML/JS, no build step), reading `site/data/latest.json`. Add a real map (Leaflet + OpenStreetMap tiles, with attribution), search by place, a spot page per bathing water, UK-wide view. Keep the design direction of the prototype (deep sea blue, traffic-light badges) until Will gives a name and brand. Republish the prototype artifact (slug above) as a snapshot for review after major changes.
+5. **Wales.** Find the data behind Welsh Water's and Hafren Dyfrdwy's near real-time storm overflow maps (dwrcymru.com/stormoverflowmap). Use it only if the terms allow reuse; otherwise note in PROGRESS.md that Will should contact Welsh Water.
+6. **Upstream and harbour mapping.** Work out which overflows affect each spot: rivers via OS Open Rivers (open data); harbours and estuaries via a simple rule (overflows inside the same harbour or estuary count for spots at its mouth). Replace the plain 3 km radius.
+7. **Northern Ireland.** No live data exists: use NI Water's annual spill summaries plus rain, clearly labelled "no live monitoring".
+8. **History and forecasting.** Once there are 4+ weeks of logs: per-overflow rain thresholds (rain history from the Open-Meteo archive), spill history charts on spot pages, a published accuracy score, and a 3-day forecast.
+9. **App and alerts.** Installable web app (PWA) with saved spots, then push alerts.
+
+## Rules for build sessions
+
+- **Never** create accounts, spend money, sign up for paid plans, contact anyone (including water companies, clubs or press), or make anything newly public, without Will's say-so. Note it under "Needs Will" in PROGRESS.md instead.
+- **Don't turn on GitHub Pages** or other public hosting. Will decides when the site goes public. Share progress through the private Claude artifact.
+- Keep the hourly logger working above all. Test changes to `logger.py` locally against mocked data before pushing. If a change breaks the scheduled run, fix it or revert it in the same session.
+- Respect data licences and terms. Credit every source on the site. Open-Meteo's free tier is non-commercial only (fine for now).
+- Every page says the service is a risk guide, not a safety guarantee. Offline or missing monitors show "unknown", never green.
+- Small, working steps. Commit to `main` with clear messages. Use only the Python standard library for the logger.
+- End every session by updating PROGRESS.md.
