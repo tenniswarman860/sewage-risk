@@ -6,7 +6,12 @@ Newest first. Each build session adds an entry: what was done, what's next, and 
 
 - A working name and visual direction for the service (whenever ready).
 - Decide when the website goes public (GitHub Pages or other hosting).
+- Mid-January 2027: read the forecast go/no-go summary and decide direction (standalone product, partnership pitch to Surfers Against Sewage, B2B focus, or stop).
 - Before any public or commercial launch: paid weather data plan (Open-Meteo free tier is non-commercial).
+
+## 2026-12-19 evening (with Will)
+
+- Reprioritised: forecasting feasibility is now roadmap item 2 (after Scotland), ahead of website and UK coverage, because Surfers Against Sewage already covers live alerts. Go/no-go summary due once 4 weeks of data exist.
 
 ## 2026-12-19 afternoon (with Will)
 
