@@ -11,6 +11,8 @@ A UK website (later an app) that **forecasts** sewage and water-quality risk for
 - `logger.py`: runs hourly on GitHub Actions (`.github/workflows/log.yml`). Logs changes in ~14,200 English storm overflows (9 water companies) plus ~2,000 Scottish Water overflows to `data/events/YYYY-MM.csv`, current state to `data/state.csv`, a summary per run to `data/runs.csv`, and spot rainfall to `data/rain/`.
 - `logger.py --dry-run` and the manual "Check feeds (dry run)" workflow print what every feed returns without logging anything.
 - `sewage_risk.py`: spot risk scoring (HIGH / ELEVATED / WATCH / LOW) from nearby overflows (3 km) plus rainfall. Holds `FEEDS` and `SPOTS`.
+- `analysis/spills.py` (clean spill history per overflow → `analysis/out/`, not committed) and `analysis/report.py` (writes `analysis/REPORT.md`).
+- `tests/`: offline tests with mocked feeds. Run `python3 -m unittest discover tests` before pushing logger or analysis changes.
 - Prototype website: a Claude artifact, slug `42029af4-9b3e-4538-833a-47da2c6e1b4f` (8 Sussex spots, frozen snapshot from 19 Dec 2026). Source will move into `site/` in this repo.
 - Roadmap whiteboard: Claude artifact, slug `4ffd4e4d-ed87-478e-94c7-3fac887fe002`.
 
