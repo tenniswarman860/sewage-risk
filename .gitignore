@@ -1,3 +1,4 @@
 sewage_history.sqlite
 sewage_report.html
 __pycache__/
+analysis/out/
