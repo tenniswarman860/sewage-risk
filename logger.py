@@ -165,7 +165,21 @@ def _num(value):
         return ""
 
 
-def parse_scottish(data, company="Scottish Water"):
+# Staleness (found 20 Dec 2026: the ArcGIS copy stopped updating on 18 Dec 21:00
+# and kept serving the same statuses). A stale status is unknown, never green.
+SCOTTISH_FEED_STALE_H = 6     # newest publish time across the whole feed
+SCOTTISH_DEVICE_STALE_H = 48  # one monitor's last transmission
+
+
+def scottish_freshness(recs):
+    """Newest feed publish time (LAST_TRANSMITTED_DATETIME) across records, or None."""
+    times = [parse_utc(r.get("LAST_TRANSMITTED_DATETIME")) for r in recs]
+    times = [t for t in times if t]
+    return max(times) if times else None
+
+
+def parse_scottish(data, company="Scottish Water", now=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
     recs = []
     for rec in _records(data):
         if isinstance(rec, dict) and "attributes" in rec:   # just in case it is ever GeoJSON-ish
@@ -180,6 +194,11 @@ def parse_scottish(data, company="Scottish Water"):
     counts = {}
     for a in recs:
         counts[str(a["ASSET_ID"])] = counts.get(str(a["ASSET_ID"]), 0) + 1
+    published = scottish_freshness(recs)
+    feed_stale = published is not None and (now - published).total_seconds() > SCOTTISH_FEED_STALE_H * 3600
+    if feed_stale:
+        print(f"WARNING: {company} feed last published {iso(published)}; "
+              "treating every status as unknown", file=sys.stderr)
     rows = []
     for a in recs:
         rid = str(a["ASSET_ID"]).strip()
@@ -191,14 +210,21 @@ def parse_scottish(data, company="Scottish Water"):
         start = parse_utc(a.get("OVERFLOW_START_DATETIME"))
         end = parse_utc(a.get("OVERFLOW_END_DATETIME"))
         status = scottish_status(status_id, a.get("OVERFLOW_STATUS_DESCRIPTION"))
+        seen = parse_utc(a.get("DEVICE_LAST_TRANSMITTED_DATETIME")) or parse_utc(a.get("LAST_TRANSMITTED_DATETIME"))
+        device_stale = seen is not None and (now - seen).total_seconds() > SCOTTISH_DEVICE_STALE_H * 3600
+        # no explicit "status since"; best available is the spill start/end
+        status_start = start if status == "1" else end
+        event_end = iso(end) if status != "1" else ""   # spill times follow the raw status
+        if feed_stale or device_stale:
+            status = "-1"
+            status_start = seen or published   # "unknown since" = last time we heard from it
         rows.append({
             "company": company,
             "id": rid,
             "status": status,
-            # no explicit "status since"; best available is the spill start/end
-            "status_start": iso(start if status == "1" else end),
+            "status_start": iso(status_start),
             "event_start": iso(start),
-            "event_end": iso(end) if status != "1" else "",
+            "event_end": event_end,
             "lat": _num(a.get("DISCHARGE_OVERFLOW_LOCATION_LATITUDE")),
             "lon": _num(a.get("DISCHARGE_OVERFLOW_LOCATION_LONGITUDE")),
             "water": str(a.get("RECEIVING_WATER") or "").strip().title(),
@@ -288,6 +314,8 @@ def classify(old, new):
     if old is None:
         return "new"
     if old["status"] != new["status"]:
+        if old["status"] == "-1" and new["status"] == "0":
+            return "back_online"   # before 20 Dec 2026 these were logged as spill_stop
         return {"1": "spill_start", "0": "spill_stop", "-1": "offline"}.get(new["status"], "status")
     if (old["event_start"], old["event_end"]) != (new["event_start"], new["event_end"]):
         return "event_update"   # a whole spill happened between two runs
@@ -304,7 +332,8 @@ def dry_run():
             for r in recs:
                 k = f"{r.get('OVERFLOW_STATUS_ID')} {r.get('OVERFLOW_STATUS_DESCRIPTION')}"
                 codes[k] = codes.get(k, 0) + 1
-            print(f"Scottish Water {name} raw: {len(recs)} records; status codes: {codes}")
+            print(f"Scottish Water {name} raw: {len(recs)} records; status codes: {codes}; "
+                  f"last published {iso(scottish_freshness([{str(k).upper(): v for k, v in r.items()} for r in recs]))}")
             print("   first:", json.dumps(recs[0], default=str)[:1500] if recs else None)
         except Exception as e:
             print(f"Scottish Water {name} raw: FAILED {type(e).__name__}: {e}")
