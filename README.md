@@ -12,6 +12,16 @@ Every hour GitHub runs `logger.py`, which:
 - adds one summary line per run to `data/runs.csv` (how many overflows are spilling across England)
 - logs past and forecast rainfall at the spots listed in `sewage_risk.py` to `data/rain/YYYY-MM.csv`
 
+Every day (04:41 UTC) the **Rain history** workflow runs `analysis/rain.py`, which saves past hourly rain, plus what was forecast for each hour 1, 2 and 3 days earlier, for ~1,500 grid cells covering every overflow (`data/rain_history/`). Run it by hand with a larger *days* value to backfill.
+
+## Forecast analysis
+
+```
+python3 analysis/spills.py && python3 analysis/model.py && python3 analysis/report.py
+```
+
+writes `analysis/REPORT.md`: the spill history, and a first test of whether rain forecasts predict spills better than "spilling now" alerts (`model.py` needs numpy).
+
 To check it's working, open the **Actions** tab: each run shows a green tick. To run it straight away, open **Hourly overflow log** there and click **Run workflow**. To see what each feed currently returns without logging anything, run **Check feeds (dry run)** (or `python3 logger.py --dry-run`).
 
 ## Spot report

@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""
+First rain -> spill forecast model, scored against "spilling now / spilled
+recently" alerts on held-out days.
+
+    python3 analysis/spills.py && python3 analysis/model.py && python3 analysis/report.py
+
+Reads analysis/out/spills.csv, offline.csv, coverage.csv (from spills.py) and
+data/rain_history/ (from rain.py). Writes analysis/out/model_results.csv and
+analysis/out/model_summary.json, used by report.py. Standard library + numpy.
+
+The question, for each England overflow and each 6-hour block of the day
+(00-06, 06-12, 12-18, 18-24 UTC): will it spill at any point in that block?
+A forecast is issued `lead` hours before the block starts (0, 24 or 48 h) and
+may only use what was known then:
+  - rain that had already fallen in the 24 h before issue ("obs", model rain)
+  - rain *forecast* for the hours from issue to the end of the block, taken
+    from the forecast made at least that long before (d1/d2/d3, see rain.py),
+    so the model never sees a forecast made after the issue time
+  - how often that overflow spilled in the training days
+
+Methods compared on the same rows:
+  persistence   alert if the overflow is spilling at issue time or stopped
+                spilling in the 24 h before it (what live-alert apps give you)
+  rain model    logistic regression on log(1+rain before), log(1+rain forecast)
+                and the overflow's own training spill rate; alert when the
+                probability passes the threshold that scored best on training
+  either        alert if persistence or the rain model says so
+  perfect rain  the rain model fed the rain that actually fell (an upper bound:
+                how good it could be with a perfect weather forecast)
+
+Scores (held-out days): hit rate = share of spilling blocks that had an alert;
+false alarm share = share of alerts with no spill; CSI = hits / (hits +
+misses + false alarms), one number that punishes both.
+
+Left out: Scotland (feed frozen 18-21 Dec 2026; add once clean days exist), overflows with a spill
+flagged "long" (likely stuck sensors) or whose spill end was lost, "pulsing"
+overflows (many very short spills: pump cycles or sensor quirks), blocks
+when the monitor was offline, and rows with missing rain.
+"""
+
+import csv
+import datetime as dt
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "out"
+sys.path.insert(0, str(HERE))
+import rain  # noqa: E402
+
+H = dt.timedelta(hours=1)
+BLOCK_H = 6
+LEADS = (0, 24, 48)
+RECENT_H = 24            # persistence: spilled within this long before issue
+TEST_SHARE = 0.3         # last ~30% of days held out
+PULSE_MIN_SPILLS = 8     # "pulsing": at least this many spills ...
+PULSE_MAX_MEDIAN_H = 0.25  # ... with a median length under 15 minutes
+EXCLUDE_COMPANIES = {"Scottish Water"}
+RESULT_FIELDS = ["lead_h", "method", "rows", "spill_blocks", "alerts", "hits", "misses",
+                 "false_alarms", "hit_rate", "false_alarm_share", "csi"]
+
+
+def t(s):
+    return dt.datetime.fromisoformat(s) if s else None
+
+
+def read(path):
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+# --------------------------------------------------------------------------
+# Inputs
+# --------------------------------------------------------------------------
+
+def overflow_histories(spills, offline, last_run):
+    """{(company, id): {"cell", "spills": [(start, end)], "offline": [(a, b)]}}
+    plus {key: reason} for overflows left out."""
+    by = defaultdict(lambda: {"spills": [], "offline": [], "lat": None, "lon": None})
+    excluded = {}
+    durations = defaultdict(list)
+    for s in spills:
+        key = (s["company"], s["id"])
+        if s["company"] in EXCLUDE_COMPANIES:
+            continue
+        o = by[key]
+        o["lat"], o["lon"] = s["lat"], s["lon"]
+        start = t(s["start"])
+        if s["flag"] == "long":
+            excluded[key] = "long spill (likely stuck sensor)"
+        if s["status"] == "ongoing":
+            end = last_run
+        elif s["end"]:
+            end = t(s["end"])
+        else:
+            if s["in_window"] == "1":
+                excluded.setdefault(key, "spill end lost")
+            continue
+        o["spills"].append((start, end))
+        if s["in_window"] == "1" and s["duration_h"] != "":
+            durations[key].append(float(s["duration_h"]))
+    for key, d in durations.items():
+        d.sort()
+        if len(d) >= PULSE_MIN_SPILLS and d[len(d) // 2] < PULSE_MAX_MEDIAN_H:
+            excluded.setdefault(key, "pulsing (many very short spills)")
+    for r in offline:
+        key = (r["company"], r["id"])
+        if key in by:
+            by[key]["offline"].append((t(r["start"]), t(r["end"]) or last_run))
+    for o in by.values():
+        if o["lat"] and o["lon"]:
+            o["cell"] = rain.cell_of(o["lat"], o["lon"])
+    return {k: v for k, v in by.items() if k not in excluded and v.get("cell")}, excluded
+
+
+def all_overflows(state_rows, histories, excluded):
+    """Overflows that never spilled are still rows (all-negative)."""
+    out = dict(histories)
+    for r in state_rows:
+        key = (r["company"], r["id"])
+        if r["company"] in EXCLUDE_COMPANIES or key in out or key in excluded:
+            continue
+        try:
+            cell = rain.cell_of(r["lat"], r["lon"])
+        except (TypeError, ValueError):
+            continue
+        out[key] = {"spills": [], "offline": [], "cell": cell, "lat": r["lat"], "lon": r["lon"]}
+    return out
+
+
+def overlaps(intervals, a, b):
+    return any(s < b and e > a for s, e in intervals)
+
+
+def rain_arrays(t0, n_hours, rain_dir=rain.OUT):
+    """{var: {cell: np.array(n_hours)}} with NaN where unknown or outside data."""
+    out = {}
+    for var in rain.VARS:
+        series = rain.load(var=var, out=rain_dir)
+        arrs = {}
+        for cell, s in series.items():
+            a = np.full(n_hours, np.nan)
+            for when, v in s.items():
+                i = int((when - t0) / H)
+                if 0 <= i < n_hours and v is not None:
+                    a[i] = v
+            arrs[cell] = a
+        out[var] = arrs
+    return out
+
+
+# --------------------------------------------------------------------------
+# Rows
+# --------------------------------------------------------------------------
+
+def build_rows(overflows, rains, t0, first_run, last_run, lead):
+    """One row per (overflow, block) with a known label and known rain."""
+    nan_cell = None
+    start = first_run.replace(minute=0, second=0, microsecond=0)
+    while start.hour % BLOCK_H or start < first_run + lead * H:
+        start += H
+    blocks = []
+    while start + BLOCK_H * H <= last_run:
+        blocks.append(start)
+        start += BLOCK_H * H
+    rows = []
+    for key, o in overflows.items():
+        obs = rains["obs"].get(o["cell"], nan_cell)
+        if obs is None:
+            continue
+        fc = [rains[f"d{k}"].get(o["cell"]) for k in (1, 2, 3)]
+        for S in blocks:
+            E = S + BLOCK_H * H
+            T = S - lead * H
+            if overlaps(o["offline"], T, E):
+                continue
+            iT, iE = int((T - t0) / H), int((E - t0) / H)
+            if iT - 24 < 0:
+                continue
+            before = obs[iT - 24:iT]
+            ahead = np.array([fc[min((i - iT) // 24, 2)][i] for i in range(iT, iE)])
+            actual = obs[iT:iE]
+            if np.isnan(before).any() or np.isnan(ahead).any() or np.isnan(actual).any():
+                continue
+            label = overlaps(o["spills"], S, E)
+            persist = any(s <= T < e or (e <= T and (T - e) <= RECENT_H * H) for s, e in o["spills"])
+            rows.append({"key": key, "block": S, "y": int(label), "persist": int(persist),
+                         "before": float(before.sum()), "ahead": float(ahead.sum()),
+                         "actual": float(actual.sum())})
+    return rows
+
+
+# --------------------------------------------------------------------------
+# Model
+# --------------------------------------------------------------------------
+
+def features(rows, rates, use_actual=False):
+    X = np.ones((len(rows), 4))
+    for i, r in enumerate(rows):
+        X[i, 1] = math.log1p(r["before"])
+        X[i, 2] = math.log1p(r["actual"] if use_actual else r["ahead"])
+        p = rates.get(r["key"], rates["_default"])
+        X[i, 3] = math.log(p / (1 - p))
+    return X
+
+
+def fit_logistic(X, y, l2=1e-3, iters=50):
+    """Newton / IRLS with a small ridge penalty."""
+    w = np.zeros(X.shape[1])
+    for _ in range(iters):
+        p = 1 / (1 + np.exp(-np.clip(X @ w, -30, 30)))
+        g = X.T @ (p - y) + l2 * w
+        Hm = (X * (p * (1 - p))[:, None]).T @ X + l2 * np.eye(X.shape[1])
+        step = np.linalg.solve(Hm, g)
+        w -= step
+        if np.abs(step).max() < 1e-8:
+            break
+    return w
+
+
+def predict(X, w):
+    return 1 / (1 + np.exp(-np.clip(X @ w, -30, 30)))
+
+
+def scores(y, alert):
+    y, alert = np.asarray(y, bool), np.asarray(alert, bool)
+    hits = int((y & alert).sum())
+    misses = int((y & ~alert).sum())
+    fa = int((~y & alert).sum())
+    return {"rows": len(y), "spill_blocks": int(y.sum()), "alerts": int(alert.sum()),
+            "hits": hits, "misses": misses, "false_alarms": fa,
+            "hit_rate": round(hits / (hits + misses), 3) if hits + misses else "",
+            "false_alarm_share": round(fa / (hits + fa), 3) if hits + fa else "",
+            "csi": round(hits / (hits + misses + fa), 3) if hits + misses + fa else ""}
+
+
+def best_threshold(p, y):
+    best, best_csi = 0.5, -1
+    for th in np.unique(np.round(np.quantile(p, np.linspace(0.5, 0.999, 200)), 4)):
+        s = scores(y, p >= th)
+        if s["csi"] != "" and s["csi"] > best_csi:
+            best, best_csi = float(th), s["csi"]
+    return best
+
+
+def spill_rates(rows):
+    """Smoothed share of training blocks each overflow spilled in."""
+    n, k = defaultdict(int), defaultdict(int)
+    for r in rows:
+        n[r["key"]] += 1
+        k[r["key"]] += r["y"]
+    tot_n, tot_k = sum(n.values()), sum(k.values())
+    base = (tot_k + 1) / (tot_n + 2)
+    rates = {key: (k[key] + 2 * base) / (n[key] + 2) for key in n}
+    rates["_default"] = base
+    return rates
+
+
+def evaluate(rows, test_days):
+    train = [r for r in rows if r["block"].date() not in test_days]
+    test = [r for r in rows if r["block"].date() in test_days]
+    if not train or not test or not any(r["y"] for r in train):
+        return None
+    rates = spill_rates(train)
+    ytr = np.array([r["y"] for r in train])
+    yte = np.array([r["y"] for r in test])
+    out = {"train_rows": len(train), "test_rows": len(test)}
+    res = []
+    persist = np.array([r["persist"] for r in test], bool)
+    res.append(("persistence", scores(yte, persist)))
+    for name, actual in (("rain model", False), ("perfect rain", True)):
+        Xtr, Xte = features(train, rates, actual), features(test, rates, actual)
+        w = fit_logistic(Xtr, ytr)
+        th = best_threshold(predict(Xtr, w), ytr)
+        alert = predict(Xte, w) >= th
+        res.append((name, scores(yte, alert)))
+        if name == "rain model":
+            res.append(("either", scores(yte, alert | persist)))
+            out["weights"] = [round(float(v), 3) for v in w]
+            out["threshold"] = round(th, 4)
+    out["results"] = res
+    return out
+
+
+def main():
+    spills = read(OUT / "spills.csv")
+    if not spills:
+        print("Run analysis/spills.py first.", file=sys.stderr)
+        return 1
+    offline = read(OUT / "offline.csv")
+    cover = [c for c in read(OUT / "coverage.csv") if c["company"] not in EXCLUDE_COMPANIES]
+    first_run = max(t(c["first_run"]) for c in cover)
+    last_run = min(t(c["last_run"]) for c in cover)
+    state = read(HERE.parent / "data" / "state.csv")
+
+    hist, excluded = overflow_histories(spills, offline, last_run)
+    overflows = all_overflows(state, hist, excluded)
+    t0 = dt.datetime.combine(first_run.date() - dt.timedelta(days=5), dt.time(0), tzinfo=dt.timezone.utc)
+    n_hours = int((last_run - t0) / H) + 72
+    rains = rain_arrays(t0, n_hours)
+
+    summary = {"generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+               "first_run": first_run.isoformat(), "last_run": last_run.isoformat(),
+               "overflows": len(overflows), "excluded": defaultdict(int), "leads": {}}
+    for reason in excluded.values():
+        summary["excluded"][reason] += 1
+    out_rows = []
+    for lead in LEADS:
+        rows = build_rows(overflows, rains, t0, first_run, last_run, lead)
+        days = sorted({r["block"].date() for r in rows})
+        if len(days) < 2:
+            print(f"lead {lead} h: not enough days yet ({len(days)})")
+            continue
+        n_test = max(1, round(len(days) * TEST_SHARE))
+        test_days = set(days[-n_test:])
+        ev = evaluate(rows, test_days)
+        if not ev:
+            print(f"lead {lead} h: not enough spills to fit")
+            continue
+        ev["days"] = [str(d) for d in days]
+        ev["test_days"] = [str(d) for d in sorted(test_days)]
+        print(f"lead {lead} h: {len(rows):,} rows over {len(days)} days "
+              f"(test: {', '.join(ev['test_days'])})")
+        for method, s in ev["results"]:
+            print(f"  {method:13} hit {s['hit_rate']!s:>6}  false alarms {s['false_alarm_share']!s:>6}  "
+                  f"CSI {s['csi']!s:>6}  alerts {s['alerts']:,}  spill blocks {s['spill_blocks']:,}")
+            out_rows.append({"lead_h": lead, "method": method, **s})
+        summary["leads"][lead] = {k: v for k, v in ev.items() if k != "results"}
+    OUT.mkdir(exist_ok=True)
+    with (OUT / "model_results.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=RESULT_FIELDS)
+        w.writeheader()
+        w.writerows(out_rows)
+    (OUT / "model_summary.json").write_text(json.dumps(summary, indent=1, default=str))
+    print(f"Excluded overflows: {dict(summary['excluded'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

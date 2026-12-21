@@ -4,7 +4,10 @@ Write analysis/REPORT.md from the spill history (run analysis/spills.py first).
 
     python3 analysis/spills.py && python3 analysis/report.py
 
-Standard library only. Charts come with the rain model (next step).
+Standard library only. Run analysis/model.py first for the forecast section
+(needs numpy); without it that section is skipped.
+
+    python3 analysis/spills.py && python3 analysis/model.py && python3 analysis/report.py
 """
 
 import csv
@@ -88,9 +91,9 @@ def main():
              "spill. They're flagged and will be left out of model training.")
     L.append("- Logging gaps: the GitHub schedule started late on 19 Dec, so there are a few multi-hour gaps "
              "on the first day. A spill is only missed if two whole spills happen inside one gap.")
-    L.append("- **Scotland is excluded for now.** Scottish Water's published data stopped updating on "
-             "18 Dec 2026 (last published 22:25 UTC) and has been frozen since. From 20 Dec the logger "
-             "records frozen Scottish data as *unknown* rather than trusting it.")
+    L.append("- **Scotland is excluded for now.** Scottish Water's published data was frozen from 18 Dec "
+             "22:25 UTC until about midnight on 20/21 Dec 2026 (the logger recorded it as *unknown* "
+             "meanwhile). It has updated normally since and will be added once it has a few clean days.")
     L.append("")
 
     # Sussex
@@ -137,16 +140,115 @@ def main():
                  "will check for these patterns and treat them separately.")
         L.append("")
 
+    L.extend(model_section())
+
     L.append("## Next steps")
     L.append("")
-    L.append("1. Fetch past hourly rainfall at each overflow (Open-Meteo archive). Build sessions can't reach "
-             "Open-Meteo directly, so this runs as a GitHub workflow that saves compact rain files to the repo.")
-    L.append("2. Fit a simple per-overflow rain model (rain in the last 6/12/24/48 hours → spill or not), test it "
-             "on held-out days, and compare it with \"spilling now / spilled recently\" alerts.")
-    L.append("3. Charts, then the go/no-go summary in mid-January.")
+    L.append("1. Keep collecting: the rain history updates daily (GitHub \"Rain history\" workflow), the "
+             "overflow log hourly. Re-run this report each session.")
+    L.append("2. As days accumulate: score 1 and 2 days ahead, split results by kind of overflow (sea, "
+             "estuary, river) and water company, and try per-overflow rain thresholds.")
+    L.append("3. Mid-January 2027 (4 weeks of data): the go/no-go summary for Will.")
     L.append("")
     (HERE / "REPORT.md").write_text("\n".join(L), encoding="utf-8")
     print(f"wrote {HERE / 'REPORT.md'} ({len(eng)} England spills, {len(sussex)} Sussex spill-spot pairs)")
+
+
+METHOD_LABEL = {"persistence": "Spilling now / spilled in last 24 h", "rain model": "Rain forecast model",
+                "either": "Either of the two", "perfect rain": "Rain model with perfect rain forecast"}
+METHOD_COLOUR = {"persistence": "#8a94a6", "rain model": "#1f5fa8", "either": "#2a9d8f",
+                 "perfect rain": "#c9d6ea"}
+
+
+def csi_chart(results, path):
+    """Small SVG bar chart: CSI per method, grouped by lead time."""
+    leads = sorted({int(r["lead_h"]) for r in results})
+    methods = [m for m in METHOD_LABEL if any(r["method"] == m for r in results)]
+    bw, gap, left, top, hgt = 26, 30, 48, 30, 160
+    width = left + len(leads) * (len(methods) * bw + gap) + 10
+    legend_y = top + hgt + 46
+    height = legend_y + 18 * len(methods) + 10
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{max(width, 420)}" height="{height}" '
+         f'font-family="system-ui, sans-serif" font-size="12">',
+         f'<rect width="100%" height="100%" fill="#ffffff"/>',
+         f'<text x="{left}" y="16" font-weight="600">Forecast skill on held-out days (CSI, higher is better)</text>']
+    for v in (0, 0.25, 0.5, 0.75, 1):
+        y = top + hgt - v * hgt
+        o.append(f'<line x1="{left}" x2="{width}" y1="{y}" y2="{y}" stroke="#e3e7ee"/>')
+        o.append(f'<text x="{left - 6}" y="{y + 4}" text-anchor="end" fill="#555">{v:g}</text>')
+    x = left + gap / 2
+    for lead in leads:
+        for m in methods:
+            r = next((r for r in results if int(r["lead_h"]) == lead and r["method"] == m), None)
+            if r and r["csi"] != "":
+                v = float(r["csi"])
+                o.append(f'<rect x="{x}" y="{top + hgt - v * hgt}" width="{bw - 4}" height="{v * hgt}" '
+                         f'fill="{METHOD_COLOUR[m]}"><title>{METHOD_LABEL[m]}: {v:.2f}</title></rect>')
+                o.append(f'<text x="{x + (bw - 4) / 2}" y="{top + hgt - v * hgt - 4}" text-anchor="middle" '
+                         f'font-size="10" fill="#333">{v:.2f}</text>')
+            x += bw
+        o.append(f'<text x="{x - len(methods) * bw / 2 - 2}" y="{top + hgt + 18}" text-anchor="middle">'
+                 f'{"same day" if lead == 0 else f"{lead // 24} day{"s" if lead > 24 else ""} ahead"}</text>')
+        x += gap
+    for i, m in enumerate(methods):
+        y = legend_y + 18 * i
+        o.append(f'<rect x="{left}" y="{y - 10}" width="12" height="12" fill="{METHOD_COLOUR[m]}"/>')
+        o.append(f'<text x="{left + 18}" y="{y}">{METHOD_LABEL[m]}</text>')
+    o.append("</svg>")
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("\n".join(o), encoding="utf-8")
+
+
+def model_section():
+    res_path, sum_path = OUT / "model_results.csv", OUT / "model_summary.json"
+    L = ["## Forecast test (first look)", ""]
+    if not res_path.exists() or not sum_path.exists():
+        return L + ["_Not run yet: `python3 analysis/model.py`._", ""]
+    import json
+    results = read(res_path)
+    summ = json.loads(sum_path.read_text())
+    if not results:
+        return L + ["_Not enough data yet to fit and test the model._", ""]
+    L.append("For every England overflow and every 6-hour block of the day: will it spill at some point in "
+             "that block? Each method makes its call before the block starts, using only what would have "
+             "been known then (rain already fallen, and the rain *forecast* at that time). It is trained on "
+             "the earlier days and scored on the later ones it has never seen.")
+    L.append("")
+    L.append("![Forecast skill chart](charts/forecast_skill.svg)")
+    csi_chart(results, HERE / "charts" / "forecast_skill.svg")
+    L.append("")
+    L.append("| When the call is made | Method | Caught (hit rate) | False alarms | Skill (CSI) | Alerts | Blocks with a spill |")
+    L.append("|---|---|---:|---:|---:|---:|---:|")
+    pct = lambda v: f"{float(v) * 100:.0f}%" if v != "" else "–"
+    for r in results:
+        lead = int(r["lead_h"])
+        when = "Start of block" if lead == 0 else f"{lead // 24} day{'s' if lead > 24 else ''} before"
+        L.append(f"| {when} | {METHOD_LABEL[r['method']]} | {pct(r['hit_rate'])} | "
+                 f"{pct(r['false_alarm_share'])} | {float(r['csi']):.2f} | {int(r['alerts']):,} | "
+                 f"{int(r['spill_blocks']):,} |")
+    L.append("")
+    for lead, info in summ["leads"].items():
+        L.append(f"- {'Same-day' if lead == '0' else lead + ' h ahead'}: trained on "
+                 f"{', '.join(d for d in info['days'] if d not in info['test_days'])}; tested on "
+                 f"{', '.join(info['test_days'])} ({info['test_rows']:,} overflow-blocks).")
+    missing = [f"{l // 24} day{'s' if l > 24 else ''} ahead" for l in (24, 48) if str(l) not in summ["leads"]]
+    if missing:
+        L.append(f"- Not scored yet ({' and '.join(missing)}): needs more logged days.")
+    ex = summ.get("excluded", {})
+    if ex:
+        L.append("- Left out: " + "; ".join(f"{n} overflows: {why}" for why, n in ex.items())
+                 + ". Scotland is left out until it has a few clean days after its feed outage.")
+    L.append("- *Hit rate*: share of blocks with a spill that had an alert. *False alarms*: share of alerts "
+             "with no spill. *CSI* = hits ÷ (hits + misses + false alarms): one number that punishes both.")
+    L.append("- Rain is Open-Meteo's model rain (best estimate per hour, plus what was forecast 1, 2 and 3 "
+             "days earlier) on a ~10 km grid, not rain gauges.")
+    L.append("")
+    L.append("**Read with care:** with only a couple of days of logging, these numbers mostly show the "
+             "tooling works. Same-day calls flatter \"spilling now\" alerts, because a spill already going at "
+             "the start of a block usually carries on into it; the real test is 1–2 days ahead, which needs more "
+             "data.")
+    L.append("")
+    return L
 
 
 if __name__ == "__main__":
