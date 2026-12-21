@@ -1,0 +1,62 @@
+name: Rain history
+
+# Daily: saves past hourly rain (and what was forecast 1-3 days ahead) for every
+# overflow grid cell to data/rain_history/, for the forecast model
+# (analysis/rain.py). Run it by hand with more days to backfill.
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Complete days back from yesterday to fill in (max 90)"
+        default: "3"
+      force:
+        description: "Refetch days already saved (true/false)"
+        default: "false"
+      dry_run:
+        description: "Fetch 2 cells and print only (true/false)"
+        default: "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rain-history
+  cancel-in-progress: false
+
+jobs:
+  rain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch rain
+        env:
+          DAYS: ${{ github.event.inputs.days || '3' }}
+          FORCE: ${{ github.event.inputs.force || 'false' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          args="--days $DAYS"
+          [ "$FORCE" = "true" ] && args="$args --force"
+          [ "$DRY_RUN" = "true" ] && args="$args --dry-run"
+          python analysis/rain.py $args
+
+      - name: Commit
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "rain-history"
+          git config user.email "rain-history@users.noreply.github.com"
+          git add data/rain_history
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git commit -q -m "Rain history $(date -u +'%Y-%m-%d')"
+          for try in 1 2 3 4 5; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep 30
+          done
+          echo "Push failed" && exit 1
