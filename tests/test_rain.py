@@ -1,5 +1,6 @@
 """Tests for analysis/rain.py with a mocked Open-Meteo. Run: python3 -m unittest discover tests"""
 import csv
+import io
 import datetime as dt
 import sys
 import tempfile
@@ -147,6 +148,59 @@ class Run(unittest.TestCase):
         self.assertEqual(self.go(flaky, days=1), 0)
         log = rain.read_csv(self.out / "fetch_log.csv")[0]
         self.assertEqual(log["cells_failed"], "0")
+
+    def daily_limit(self, url, params):
+        fp = io.BytesIO(b'{"reason":"Daily API request limit exceeded","error":true}')
+        raise urllib.error.HTTPError(url, 429, "limit", {}, fp)
+
+    def test_failed_cells_are_retried_and_merged(self):
+        old = rain.BATCH
+        rain.BATCH = 1
+        try:
+            lat = str(rain.cell_centre(rain.cell_of(53.5, -2.2))[0])
+            self.go(fake_api(rain_at={"2026-12-20T05:00"}, fail_lats={lat}), days=1)
+            fetch = fake_api(rain_at={"2026-12-20T05:00"})
+            self.assertEqual(self.go(fetch, days=1), 0)
+        finally:
+            rain.BATCH = old
+        self.assertEqual([c["latitude"] for c in fetch.calls], [lat])   # only the failed cell
+        rows = rain.read_csv(self.out / "2026-12-20.csv")
+        self.assertEqual(len(rows), 8)
+        self.assertTrue(all(r["h05"] == "12" for r in rows))
+        self.assertEqual(rain.failed_cells(self.out / "2026-12-20.csv"), set())
+        fetch2 = fake_api()
+        self.go(fetch2, days=1)
+        self.assertEqual(fetch2.calls, [])                              # now complete
+
+    def test_single_missing_variable_is_not_retried(self):
+        self.go(fake_api(drop_var="precipitation_previous_day3"), days=1)
+        fetch = fake_api()
+        self.go(fetch, days=1)
+        self.assertEqual(fetch.calls, [])
+
+    def test_daily_limit_with_recent_history_is_a_soft_skip(self):
+        self.go(fake_api(), days=3)                    # 18-20 Dec saved
+        later = NOW + dt.timedelta(days=1)             # 21 Dec missing
+        r = rain.run(now=later, fetch=self.daily_limit, sleep=lambda s: None, out=self.out,
+                     state=self.state, days=7)
+        self.assertEqual(r, 0)
+        self.assertFalse((self.out / "2026-12-21.csv").exists())
+
+    def test_daily_limit_when_falling_behind_fails(self):
+        self.go(fake_api(), days=3)                    # latest saved: 20 Dec
+        later = NOW + dt.timedelta(days=3)             # 21-23 Dec missing
+        r = rain.run(now=later, fetch=self.daily_limit, sleep=lambda s: None, out=self.out,
+                     state=self.state, days=7)
+        self.assertEqual(r, 1)
+
+    def test_default_looks_back_a_week_and_fills_gaps(self):
+        self.go(fake_api(), days=1)                    # 20 Dec only
+        fetch = fake_api()
+        self.go(fetch)
+        self.assertEqual(fetch.calls[0]["past_days"], 7)
+        files = sorted(p.stem for p in self.out.glob("2026-*.csv"))
+        self.assertEqual(files[0], "2026-12-14")
+        self.assertEqual(len(files), 7)
 
 
 if __name__ == "__main__":

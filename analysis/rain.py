@@ -34,7 +34,7 @@ Files (data/rain_history/)
                        values blank means the fetch failed (unknown, not dry).
     fetch_log.csv      one row per run: when, days written, cells ok/failed, calls
 
-Budget: ~1 Open-Meteo call per cell per run (<= 10 variables, <= 2 weeks), so
+Budget: ~1 Open-Meteo call per cell per new day (<= 10 variables, <= 2 weeks), so
 about 1,500 calls a day and 45,000 a month, inside PLAN.md's 300k cap and the
 free tier's 10,000/day and 600/minute limits (requests are paced).
 """
@@ -66,6 +66,8 @@ LOG_FIELDS = ["run_at", "days", "cells", "cells_ok", "cells_failed", "calls", "s
 BATCH = 50            # locations per request (each counts as one call)
 PAUSE = 6.0           # seconds between requests: <= 500 calls/minute
 MAX_DAYS = 90
+DEFAULT_DAYS = 7      # look back a week, so missed runs heal themselves
+MAX_BEHIND = 2        # days missing before a blocked run counts as failed
 
 
 # --------------------------------------------------------------------------
@@ -204,32 +206,72 @@ def day_rows(day, cells, results):
     return rows
 
 
-def run(days=3, force=False, dry_run=False, now=None, fetch=fetch_json, sleep=time.sleep,
-        out=OUT, state=DATA / "state.csv"):
+def failed_cells(path):
+    """Cells whose fetch failed in a saved day file (every variable blank).
+    None if the file doesn't exist. A single missing variable doesn't count:
+    it is usually not offered for that hour and refetching won't help."""
+    if not path.exists():
+        return None
+    blanks = {}
+    for r in read_csv(path):
+        if all(r.get(h, "") == "" for h in HOURS):
+            blanks[r["cell"]] = blanks.get(r["cell"], 0) + 1
+    return {c for c, n in blanks.items() if n >= len(VARS)}
+
+
+def latest_complete_day(out):
+    days = []
+    for p in out.glob("????-??-??.csv"):
+        try:
+            days.append(dt.date.fromisoformat(p.stem))
+        except ValueError:
+            pass
+    return max(days) if days else None
+
+
+def run(days=DEFAULT_DAYS, force=False, dry_run=False, now=None, fetch=fetch_json,
+        sleep=time.sleep, out=OUT, state=DATA / "state.csv"):
+    """Fill in the last `days` complete UTC days. Days already saved are skipped,
+    except for cells whose earlier fetch failed (blank rows), which are retried.
+    Returns 0 on success, or when Open-Meteo's daily limit blocks this attempt but
+    the saved history is still recent (a later scheduled run retries); 1 when
+    nothing could be fetched and the history is falling behind."""
     t0 = time.time()
     now = now or dt.datetime.now(dt.timezone.utc)
     days = max(1, min(int(days), MAX_DAYS))
     today = now.date()
-    wanted = [today - dt.timedelta(days=i) for i in range(days, 0, -1)]
-    if not force:
-        wanted = [d for d in wanted if not (out / f"{d}.csv").exists()]
+    candidates = [today - dt.timedelta(days=i) for i in range(days, 0, -1)]
 
     cells = build_cells(read_csv(state), read_csv(out / "cells.csv"))
     if not cells:
         print("No overflows with coordinates in data/state.csv", file=sys.stderr)
         return 1
+    all_ids = {c["cell"] for c in cells}
+
+    need = {}                                # day -> set of cells to (re)fetch
+    for d in candidates:
+        bad = None if force else failed_cells(out / f"{d}.csv")
+        if force or bad is None:
+            need[d] = set(all_ids)
+        elif bad & all_ids:
+            need[d] = bad & all_ids
     if dry_run:
         cells = cells[:2]
-        wanted = wanted[-1:] or [today - dt.timedelta(days=1)]
-    if not wanted:
+        d = max(need) if need else today - dt.timedelta(days=1)
+        need = {d: {c["cell"] for c in cells}}
+    if not need:
         print("Nothing to do: every requested day is already saved.")
         return 0
 
+    wanted = sorted(need)
+    todo_ids = set().union(*need.values())
+    todo = [c for c in cells if c["cell"] in todo_ids]
     past_days = (today - wanted[0]).days
-    print(f"{len(cells)} cells, days {wanted[0]} to {wanted[-1]} (past_days={past_days})")
-    results, failed, calls = {}, [], 0
-    for i in range(0, len(cells), BATCH):
-        batch = cells[i:i + BATCH]
+    print(f"{len(todo)} of {len(cells)} cells, days {wanted[0]} to {wanted[-1]} "
+          f"(past_days={past_days})")
+    results, failed, calls, limit_hit = {}, [], 0, False
+    for i in range(0, len(todo), BATCH):
+        batch = todo[i:i + BATCH]
         try:
             results.update(fetch_batch(batch, past_days, fetch=fetch, sleep=sleep))
             calls += len(batch)
@@ -237,12 +279,13 @@ def run(days=3, force=False, dry_run=False, now=None, fetch=fetch_json, sleep=ti
             failed += [c["cell"] for c in batch]
             print(f"WARNING: cells {i}-{i + len(batch) - 1} failed: {e}", file=sys.stderr)
             if "daily limit" in str(e):
-                failed += [c["cell"] for c in cells[i + BATCH:]]
+                limit_hit = True
+                failed += [c["cell"] for c in todo[i + BATCH:]]
                 break
-        if i + BATCH < len(cells):
+        if i + BATCH < len(todo):
             sleep(PAUSE)
 
-    ok = len(cells) - len(failed)
+    ok = len(todo) - len(failed)
     if dry_run:
         for c in cells:
             series = results.get(c["cell"], {})
@@ -252,23 +295,43 @@ def run(days=3, force=False, dry_run=False, now=None, fetch=fetch_json, sleep=ti
         print(f"Dry run: {ok}/{len(cells)} cells ok; nothing written.")
         return 0 if ok else 1
     if ok == 0:
-        print("ERROR: every fetch failed; nothing written.", file=sys.stderr)
+        latest = latest_complete_day(out)
+        behind = (today - latest).days - 1 if latest else days
+        print(f"ERROR: every fetch failed; nothing written. Latest saved day: {latest} "
+              f"({behind} day(s) missing).", file=sys.stderr)
+        if limit_hit and behind <= MAX_BEHIND:
+            print("Open-Meteo's daily limit was hit (it is shared by everyone on this "
+                  "GitHub runner's address). A later scheduled run will retry; the "
+                  "missing days are filled in then.")
+            return 0
         return 1
 
     write_csv(out / "cells.csv", CELL_FIELDS, cells)
     for d in wanted:
-        rows = day_rows(d, cells, results)
-        write_csv(out / f"{d}.csv", DAY_FIELDS, rows)
+        path = out / f"{d}.csv"
+        fresh = day_rows(d, cells, results)
+        if path.exists() and not force:
+            # Retry of failed cells: replace their blank rows only where this run
+            # got data; everything else in the file stays as saved.
+            got = {c for c in need[d] if c in results}
+            rows = [r for r in read_csv(path) if r["cell"] not in got]
+            rows += [r for r in fresh if r["cell"] in got]
+            order = {c["cell"]: i for i, c in enumerate(cells)}
+            rows.sort(key=lambda r: (order.get(r["cell"], len(order)), list(VARS).index(r["var"])
+                                     if r["var"] in VARS else 99))
+        else:
+            rows = fresh
+        write_csv(path, DAY_FIELDS, rows)
         wet = len({r["cell"] for r in rows
                    if r["var"] == "obs" and any(r[h] not in ("", "0") for h in HOURS)})
         print(f"  {d}: {wet} cells with rain")
     log = read_csv(out / "fetch_log.csv")
     log.append({"run_at": now.isoformat(timespec="seconds"),
-                "days": f"{wanted[0]}..{wanted[-1]}", "cells": len(cells), "cells_ok": ok,
+                "days": f"{wanted[0]}..{wanted[-1]}", "cells": len(todo), "cells_ok": ok,
                 "cells_failed": len(failed), "calls": calls,
                 "seconds": round(time.time() - t0)})
     write_csv(out / "fetch_log.csv", LOG_FIELDS, log)
-    print(f"Done: {ok}/{len(cells)} cells, {calls} calls, {len(wanted)} day files.")
+    print(f"Done: {ok}/{len(todo)} cells, {calls} calls, {len(wanted)} day files.")
     return 0
 
 
@@ -303,7 +366,7 @@ def load(days=None, var="obs", out=OUT):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--days", type=int, default=3, help="complete days back from yesterday")
+    ap.add_argument("--days", type=int, default=DEFAULT_DAYS, help="complete days back from yesterday")
     ap.add_argument("--force", action="store_true", help="refetch days already saved")
     ap.add_argument("--dry-run", action="store_true", help="fetch 2 cells and print only")
     a = ap.parse_args(argv)
