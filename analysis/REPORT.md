@@ -1,6 +1,6 @@
 # Forecast feasibility report
 
-_Generated 22 Dec 2026 19:52 UTC by `analysis/report.py`. Data: Sat 19 Dec 00:58 to Tue 22 Dec 19:20 UTC (90 hours)._
+_Generated 22 Dec 2026 20:12 UTC by `analysis/report.py`. Data: Sat 19 Dec 00:58 to Tue 22 Dec 19:20 UTC (90 hours)._
 
 **Status: collecting data.** The question this report will answer (around mid-January 2027, with 4 weeks of data): can rain forecasts predict storm overflow spills early enough to be useful, and better than simply reporting spills that have already started? Until then it shows what the logged history looks like. Numbers this early say nothing about forecasting yet.
 
@@ -78,17 +78,22 @@ For every England overflow and every 6-hour block of the day: will it spill at s
 
 | When the call is made | Method | Caught (hit rate) | False alarms | Skill (CSI) | Alerts | Blocks with a spill |
 |---|---|---:|---:|---:|---:|---:|
-| Start of block | Spilling now / spilled in last 24 h | 90% | 59% | 0.39 | 5,789 | 2,659 |
-| Start of block | Rain forecast model | 70% | 49% | 0.42 | 3,601 | 2,659 |
-| Start of block | Either of the two | 90% | 61% | 0.38 | 6,069 | 2,659 |
-| Start of block | Rain model with perfect rain forecast | 68% | 45% | 0.44 | 3,277 | 2,659 |
+| Start of block | Spilling now / spilled in last 24 h | 64% | 57% | 0.35 | 4,508 | 3,065 |
+| Start of block | Rain forecast model | 49% | 44% | 0.35 | 2,693 | 3,065 |
+| Start of block | Either of the two | 66% | 59% | 0.34 | 4,924 | 3,065 |
+| Start of block | Rain model with perfect rain forecast | 51% | 46% | 0.35 | 2,895 | 3,065 |
+| 1 day before | Spilling now / spilled in last 24 h | 57% | 70% | 0.24 | 5,762 | 3,046 |
+| 1 day before | Rain forecast model | 46% | 44% | 0.34 | 2,502 | 3,046 |
+| 1 day before | Either of the two | 58% | 70% | 0.25 | 5,946 | 3,046 |
+| 1 day before | Rain model with perfect rain forecast | 44% | 42% | 0.33 | 2,315 | 3,046 |
 
-- Same-day: trained on 2026-12-19; tested on 2026-12-20 (55,347 overflow-blocks).
-- Not scored yet (1 day ahead and 2 days ahead): needs more logged days.
+- Same-day: trained on 2026-12-19, 2026-12-20; tested on 2026-12-21 (55,302 overflow-blocks).
+- 24 h ahead: trained on 2026-12-20; tested on 2026-12-21 (55,111 overflow-blocks).
+- Not scored yet (2 days ahead): needs more logged days.
 - Left out: 36 overflows: long spill (likely stuck sensor); 23 overflows: spill end lost; 109 overflows: pulsing (many very short spills). Scotland is left out until it has a few clean days after its feed outage.
 - *Hit rate*: share of blocks with a spill that had an alert. *False alarms*: share of alerts with no spill. *CSI* = hits ÷ (hits + misses + false alarms): one number that punishes both.
 - Rain is Open-Meteo's model rain (best estimate per hour, plus what was forecast 1, 2 and 3 days earlier) on a ~10 km grid, not rain gauges.
-- Rain history saved: 07 Dec to 20 Dec (14 days). Not yet saved: 21 Dec (the daily rain run retries these).
+- Rain history saved: 07 Dec to 21 Dec (15 days).
 
 **Read with care:** with only a couple of days of logging, these numbers mostly show the tooling works. Same-day calls flatter "spilling now" alerts, because a spill already going at the start of a block usually carries on into it; the real test is 1–2 days ahead, which needs more data.
 

@@ -50,7 +50,7 @@ jobs:
           args="--days $DAYS"
           [ "$FORCE" = "true" ] && args="$args --force"
           [ "$DRY_RUN" = "true" ] && args="$args --dry-run"
-          python analysis/rain.py $args
+          python -u analysis/rain.py $args
 
       - name: Commit
         if: ${{ github.event.inputs.dry_run != 'true' }}
