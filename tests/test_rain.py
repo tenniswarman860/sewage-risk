@@ -202,6 +202,37 @@ class Run(unittest.TestCase):
         self.assertEqual(files[0], "2026-12-14")
         self.assertEqual(len(files), 7)
 
+    def test_hourly_limit_stops_at_once_and_network_failures_stop_after_three(self):
+        old = rain.BATCH
+        rain.BATCH = 1
+        try:
+            n = {"i": 0}
+
+            def hourly(url, params):
+                n["i"] += 1
+                fp = io.BytesIO(b'{"reason":"Hourly API request limit exceeded"}')
+                raise urllib.error.HTTPError(url, 429, "limit", {}, fp)
+            self.go(hourly, days=1)
+            self.assertEqual(n["i"], 1)
+            m = {"i": 0}
+
+            def down(url, params):
+                m["i"] += 1
+                raise urllib.error.URLError("unreachable")
+            write_state(self.state, [(50 + i * 0.3, -1.0) for i in range(6)])
+            self.go(down, days=1)
+            self.assertEqual(m["i"], 3 * 4)            # 3 batches x 4 attempts, then stop
+        finally:
+            rain.BATCH = old
+
+    def test_bad_request_fails_even_with_recent_history(self):
+        self.go(fake_api(), days=3)
+        def bad(url, params):
+            raise urllib.error.HTTPError(url, 400, "bad", {}, None)
+        r = rain.run(now=NOW + dt.timedelta(days=1), fetch=bad, sleep=lambda s: None,
+                     out=self.out, state=self.state, days=7)
+        self.assertEqual(r, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

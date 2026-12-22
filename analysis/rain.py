@@ -68,6 +68,8 @@ PAUSE = 6.0           # seconds between requests: <= 500 calls/minute
 MAX_DAYS = 90
 DEFAULT_DAYS = 7      # look back a week, so missed runs heal themselves
 MAX_BEHIND = 2        # days missing before a blocked run counts as failed
+MAX_SECONDS = 40 * 60  # stop fetching and save what we have (job timeout is 60 min)
+MAX_FAILED_BATCHES = 3  # batches failing in a row before giving up for this run
 
 
 # --------------------------------------------------------------------------
@@ -156,13 +158,15 @@ def fetch_batch(cells, past_days, fetch=fetch_json, sleep=time.sleep):
                 body = e.read().decode("utf-8", "replace")[:200]
             except Exception:
                 pass
-            if e.code == 429 and "daily" in body.lower():
+            if e.code == 429 and ("daily" in body.lower() or "hourly" in body.lower()):
+                # Waiting a minute won't help: stop this run, a later one retries.
                 raise RuntimeError(f"daily limit reached: {body}") from e
             if e.code not in (429, 500, 502, 503, 504):
                 raise RuntimeError(f"HTTP {e.code}: {body}") from e
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             last = e
-        sleep(60 * (attempt + 1))
+        if attempt < 3:
+            sleep(60 * (attempt + 1))
     else:
         raise RuntimeError(f"gave up after retries: {last}")
 
@@ -269,17 +273,27 @@ def run(days=DEFAULT_DAYS, force=False, dry_run=False, now=None, fetch=fetch_jso
     past_days = (today - wanted[0]).days
     print(f"{len(todo)} of {len(cells)} cells, days {wanted[0]} to {wanted[-1]} "
           f"(past_days={past_days})")
-    results, failed, calls, limit_hit = {}, [], 0, False
+    results, failed, calls, limit_hit, in_a_row, our_fault = {}, [], 0, False, 0, False
     for i in range(0, len(todo), BATCH):
         batch = todo[i:i + BATCH]
+        if time.time() - t0 > MAX_SECONDS:
+            print(f"WARNING: time budget used; cells {i}+ left for the next run", file=sys.stderr)
+            failed += [c["cell"] for c in todo[i:]]
+            break
         try:
             results.update(fetch_batch(batch, past_days, fetch=fetch, sleep=sleep))
             calls += len(batch)
+            in_a_row = 0
         except RuntimeError as e:
             failed += [c["cell"] for c in batch]
+            in_a_row += 1
+            our_fault = our_fault or str(e).startswith("HTTP 4")   # bad request: a bug here
             print(f"WARNING: cells {i}-{i + len(batch) - 1} failed: {e}", file=sys.stderr)
-            if "daily limit" in str(e):
-                limit_hit = True
+            if "daily limit" in str(e) or in_a_row >= MAX_FAILED_BATCHES:
+                limit_hit = limit_hit or "daily limit" in str(e)
+                if in_a_row >= MAX_FAILED_BATCHES:
+                    print(f"Stopping: {in_a_row} batches in a row failed; "
+                          "the rest are left for the next run.", file=sys.stderr)
                 failed += [c["cell"] for c in todo[i + BATCH:]]
                 break
         if i + BATCH < len(todo):
@@ -299,10 +313,11 @@ def run(days=DEFAULT_DAYS, force=False, dry_run=False, now=None, fetch=fetch_jso
         behind = (today - latest).days - 1 if latest else days
         print(f"ERROR: every fetch failed; nothing written. Latest saved day: {latest} "
               f"({behind} day(s) missing).", file=sys.stderr)
-        if limit_hit and behind <= MAX_BEHIND:
-            print("Open-Meteo's daily limit was hit (it is shared by everyone on this "
-                  "GitHub runner's address). A later scheduled run will retry; the "
-                  "missing days are filled in then.")
+        if latest and behind <= MAX_BEHIND and not our_fault:
+            why = ("Open-Meteo's daily/hourly limit was hit (it is shared by everyone on "
+                   "this GitHub runner's address)") if limit_hit else "Open-Meteo didn't answer"
+            print(f"{why}. History is still recent; a later scheduled run retries and "
+                  "fills in the missing days.")
             return 0
         return 1
 

@@ -199,6 +199,28 @@ def csi_chart(results, path):
     path.write_text("\n".join(o), encoding="utf-8")
 
 
+def rain_coverage_line(rain_dir=ROOT / "data" / "rain_history", today=None):
+    """One line saying which days of rain history are saved, and any gaps."""
+    days = []
+    for p in rain_dir.glob("????-??-??.csv"):
+        try:
+            days.append(dt.date.fromisoformat(p.stem))
+        except ValueError:
+            pass
+    if not days:
+        return "- Rain history: none saved yet."
+    days.sort()
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    have = set(days)
+    gaps = [days[0] + dt.timedelta(days=i) for i in range((today - days[0]).days)
+            if days[0] + dt.timedelta(days=i) not in have]
+    line = f"- Rain history saved: {days[0]:%d %b} to {days[-1]:%d %b} ({len(days)} days)."
+    if gaps:
+        line += (" Not yet saved: " + ", ".join(f"{d:%d %b}" for d in gaps)
+                 + " (the daily rain run retries these).")
+    return line
+
+
 def model_section():
     res_path, sum_path = OUT / "model_results.csv", OUT / "model_summary.json"
     L = ["## Forecast test (first look)", ""]
@@ -242,6 +264,7 @@ def model_section():
              "with no spill. *CSI* = hits ÷ (hits + misses + false alarms): one number that punishes both.")
     L.append("- Rain is Open-Meteo's model rain (best estimate per hour, plus what was forecast 1, 2 and 3 "
              "days earlier) on a ~10 km grid, not rain gauges.")
+    L.append(rain_coverage_line())
     L.append("")
     L.append("**Read with care:** with only a couple of days of logging, these numbers mostly show the "
              "tooling works. Same-day calls flatter \"spilling now\" alerts, because a spill already going at "

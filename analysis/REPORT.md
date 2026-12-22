@@ -1,6 +1,6 @@
 # Forecast feasibility report
 
-_Generated 21 Dec 2026 19:58 UTC by `analysis/report.py`. Data: Sat 19 Dec 00:58 to Mon 21 Dec 19:24 UTC (66 hours)._
+_Generated 22 Dec 2026 19:52 UTC by `analysis/report.py`. Data: Sat 19 Dec 00:58 to Tue 22 Dec 19:20 UTC (90 hours)._
 
 **Status: collecting data.** The question this report will answer (around mid-January 2027, with 4 weeks of data): can rain forecasts predict storm overflow spills early enough to be useful, and better than simply reporting spills that have already started? Until then it shows what the logged history looks like. Numbers this early say nothing about forecasting yet.
 
@@ -10,18 +10,18 @@ Spills that were happening at any point while the logger was running. Start and 
 
 | Water company | Spills | Still going | Median length | End known exactly | End bounded | Logging gaps |
 |---|---:|---:|---:|---:|---:|---:|
-| Anglian Water | 880 | 23 | 14 min | 754 | 103 | 4 (13.2 h) |
-| Northumbrian Water | 466 | 40 | 30 min | 400 | 26 | 4 (13.2 h) |
-| Severn Trent Water | 419 | 33 | 48 min | 350 | 36 | 4 (13.2 h) |
-| South West Water | 2,427 | 188 | 28 min | 1,857 | 382 | 4 (13.2 h) |
-| Southern Water | 1,275 | 88 | 47 min | 1,031 | 156 | 4 (13.2 h) |
-| Thames Water | 331 | 26 | 68 min | 264 | 41 | 4 (13.2 h) |
-| United Utilities | 1,188 | 119 | 40 min | 984 | 69 | 4 (13.2 h) |
-| Wessex Water | 1,223 | 58 | 22 min | 917 | 248 | 4 (13.2 h) |
-| Yorkshire Water | 636 | 13 | 24 min | 547 | 75 | 4 (13.2 h) |
-| **All England** | **8,845** | **588** | | **7,104** | **1,136** | |
+| Anglian Water | 1,080 | 5 | 14 min | 950 | 124 | 7 (18.0 h) |
+| Northumbrian Water | 517 | 1 | 28 min | 485 | 31 | 7 (18.0 h) |
+| Severn Trent Water | 491 | 8 | 49 min | 438 | 45 | 7 (18.0 h) |
+| South West Water | 2,956 | 130 | 29 min | 2,320 | 505 | 7 (18.0 h) |
+| Southern Water | 1,401 | 29 | 49 min | 1,197 | 175 | 7 (18.0 h) |
+| Thames Water | 383 | 14 | 75 min | 316 | 53 | 7 (18.0 h) |
+| United Utilities | 1,486 | 31 | 40 min | 1,318 | 110 | 7 (18.0 h) |
+| Wessex Water | 1,404 | 30 | 26 min | 1,064 | 310 | 7 (18.0 h) |
+| Yorkshire Water | 687 | 3 | 21 min | 605 | 78 | 7 (18.0 h) |
+| **All England** | **10,405** | **251** | | **8,693** | **1,431** | |
 
-- 10 England spills have lasted a week or more: often a stuck sensor rather than a real spill. They're flagged and will be left out of model training.
+- 16 England spills have lasted a week or more: often a stuck sensor rather than a real spill. They're flagged and will be left out of model training.
 - Logging gaps: the GitHub schedule started late on 19 Dec, so there are a few multi-hour gaps on the first day. A spill is only missed if two whole spills happen inside one gap.
 - **Scotland is excluded for now.** Scottish Water's published data was frozen from 18 Dec 22:25 UTC until about midnight on 20/21 Dec 2026 (the logger recorded it as *unknown* meanwhile). It has updated normally since and will be added once it has a few clean days.
 
@@ -31,13 +31,13 @@ Spills during logging at overflows within 3 km of each spot, with the rain logge
 
 | Spot | Overflows nearby with a logged spill | Spills during logging | Rain last 48 h (range logged) |
 |---|---:|---:|---|
-| Hayling Island (Beachlands) | 2 | 0 | 10–31 mm |
-| West Wittering | 0 | 0 | 8–30 mm |
-| East Wittering | 0 | 0 | 8–30 mm |
-| Bracklesham Bay | 0 | 0 | 8–30 mm |
-| Selsey (East Beach) | 4 | 1 | 7–31 mm |
-| Pagham | 4 | 20 | 7–30 mm |
-| Bognor Regis | 6 | 0 | 6–28 mm |
+| Hayling Island (Beachlands) | 2 | 0 | 6–31 mm |
+| West Wittering | 0 | 0 | 5–30 mm |
+| East Wittering | 0 | 0 | 5–30 mm |
+| Bracklesham Bay | 0 | 0 | 5–30 mm |
+| Selsey (East Beach) | 4 | 1 | 4–31 mm |
+| Pagham | 4 | 20 | 5–30 mm |
+| Bognor Regis | 6 | 0 | 5–28 mm |
 | Littlehampton | 5 | 0 | 6–26 mm |
 
 <details><summary>Every Sussex spill logged so far</summary>
@@ -78,16 +78,17 @@ For every England overflow and every 6-hour block of the day: will it spill at s
 
 | When the call is made | Method | Caught (hit rate) | False alarms | Skill (CSI) | Alerts | Blocks with a spill |
 |---|---|---:|---:|---:|---:|---:|
-| Start of block | Spilling now / spilled in last 24 h | 90% | 58% | 0.40 | 5,902 | 2,742 |
-| Start of block | Rain forecast model | 70% | 50% | 0.42 | 3,835 | 2,742 |
-| Start of block | Either of the two | 90% | 61% | 0.38 | 6,274 | 2,742 |
-| Start of block | Rain model with perfect rain forecast | 69% | 44% | 0.45 | 3,410 | 2,742 |
+| Start of block | Spilling now / spilled in last 24 h | 90% | 59% | 0.39 | 5,789 | 2,659 |
+| Start of block | Rain forecast model | 70% | 49% | 0.42 | 3,601 | 2,659 |
+| Start of block | Either of the two | 90% | 61% | 0.38 | 6,069 | 2,659 |
+| Start of block | Rain model with perfect rain forecast | 68% | 45% | 0.44 | 3,277 | 2,659 |
 
-- Same-day: trained on 2026-12-19; tested on 2026-12-20 (55,461 overflow-blocks).
+- Same-day: trained on 2026-12-19; tested on 2026-12-20 (55,347 overflow-blocks).
 - Not scored yet (1 day ahead and 2 days ahead): needs more logged days.
-- Left out: 30 overflows: long spill (likely stuck sensor); 14 overflows: spill end lost; 89 overflows: pulsing (many very short spills). Scotland is left out until it has a few clean days after its feed outage.
+- Left out: 36 overflows: long spill (likely stuck sensor); 23 overflows: spill end lost; 109 overflows: pulsing (many very short spills). Scotland is left out until it has a few clean days after its feed outage.
 - *Hit rate*: share of blocks with a spill that had an alert. *False alarms*: share of alerts with no spill. *CSI* = hits ÷ (hits + misses + false alarms): one number that punishes both.
 - Rain is Open-Meteo's model rain (best estimate per hour, plus what was forecast 1, 2 and 3 days earlier) on a ~10 km grid, not rain gauges.
+- Rain history saved: 07 Dec to 20 Dec (14 days). Not yet saved: 21 Dec (the daily rain run retries these).
 
 **Read with care:** with only a couple of days of logging, these numbers mostly show the tooling works. Same-day calls flatter "spilling now" alerts, because a spill already going at the start of a block usually carries on into it; the real test is 1–2 days ahead, which needs more data.
 

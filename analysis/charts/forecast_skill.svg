@@ -11,14 +11,14 @@
 <text x="42" y="74.0" text-anchor="end" fill="#555">0.75</text>
 <line x1="48" x2="192" y1="30" y2="30" stroke="#e3e7ee"/>
 <text x="42" y="34" text-anchor="end" fill="#555">1</text>
-<rect x="63.0" y="126.32" width="22" height="63.68000000000001" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.40</title></rect>
-<text x="74.0" y="122.32" text-anchor="middle" font-size="10" fill="#333">0.40</text>
-<rect x="89.0" y="123.44" width="22" height="66.56" fill="#1f5fa8"><title>Rain forecast model: 0.42</title></rect>
-<text x="100.0" y="119.44" text-anchor="middle" font-size="10" fill="#333">0.42</text>
-<rect x="115.0" y="129.51999999999998" width="22" height="60.480000000000004" fill="#2a9d8f"><title>Either of the two: 0.38</title></rect>
-<text x="126.0" y="125.51999999999998" text-anchor="middle" font-size="10" fill="#333">0.38</text>
-<rect x="141.0" y="118.64" width="22" height="71.36" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.45</title></rect>
-<text x="152.0" y="114.64" text-anchor="middle" font-size="10" fill="#333">0.45</text>
+<rect x="63.0" y="127.28" width="22" height="62.72" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.39</title></rect>
+<text x="74.0" y="123.28" text-anchor="middle" font-size="10" fill="#333">0.39</text>
+<rect x="89.0" y="122.96000000000001" width="22" height="67.03999999999999" fill="#1f5fa8"><title>Rain forecast model: 0.42</title></rect>
+<text x="100.0" y="118.96000000000001" text-anchor="middle" font-size="10" fill="#333">0.42</text>
+<rect x="115.0" y="129.68" width="22" height="60.32" fill="#2a9d8f"><title>Either of the two: 0.38</title></rect>
+<text x="126.0" y="125.68" text-anchor="middle" font-size="10" fill="#333">0.38</text>
+<rect x="141.0" y="119.6" width="22" height="70.4" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.44</title></rect>
+<text x="152.0" y="115.6" text-anchor="middle" font-size="10" fill="#333">0.44</text>
 <text x="113.0" y="208" text-anchor="middle">same day</text>
 <rect x="48" y="226" width="12" height="12" fill="#8a94a6"/>
 <text x="66" y="236">Spilling now / spilled in last 24 h</text>
