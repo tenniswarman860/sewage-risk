@@ -7,7 +7,8 @@ recently" alerts on held-out days.
 
 Reads analysis/out/spills.csv, offline.csv, coverage.csv (from spills.py) and
 data/rain_history/ (from rain.py). Writes analysis/out/model_results.csv and
-analysis/out/model_summary.json, used by report.py. Standard library + numpy.
+analysis/out/model_summary.json and analysis/out/model_groups.csv (scores split
+by kind of receiving water and by company), used by report.py. Standard library + numpy.
 
 The question, for each England overflow and each 6-hour block of the day
 (00-06, 06-12, 12-18, 18-24 UTC): will it spill at any point in that block?
@@ -43,6 +44,7 @@ import csv
 import datetime as dt
 import json
 import math
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -62,8 +64,42 @@ TEST_SHARE = 0.3         # last ~30% of days held out
 PULSE_MIN_SPILLS = 8     # "pulsing": at least this many spills ...
 PULSE_MAX_MEDIAN_H = 0.25  # ... with a median length under 15 minutes
 EXCLUDE_COMPANIES = {"Scottish Water"}
+GROUP_FIELDS = ["lead_h", "group_by", "group", "method", "rows", "spill_blocks", "alerts", "hits",
+                "misses", "false_alarms", "hit_rate", "false_alarm_share", "csi"]
+GROUP_METHODS = ("persistence", "rain model")
 RESULT_FIELDS = ["lead_h", "method", "rows", "spill_blocks", "alerts", "hits", "misses",
                  "false_alarms", "hit_rate", "false_alarm_share", "csi"]
+
+
+# --------------------------------------------------------------------------
+# Kind of receiving water, from the name the company gives it
+# --------------------------------------------------------------------------
+
+KINDS = ("sea", "estuary", "river", "lake or canal", "unknown")
+# South West Water and Wessex Water tag names: (C) coastal, (T) open sea,
+# (E)/(Est) estuarine, (S) stream / surface water.
+_SUFFIX = {"c": "sea", "t": "sea", "e": "estuary", "est": "estuary", "s": "river"}
+_ESTUARY = re.compile(r"\b(estuary|estuarine|tidal|harbour|haven|creek|firth|docks?|marina|"
+                      r"saltings|backwater|lagoon)\b")
+_SEA = re.compile(r"\b(sea|ocean|english channel|bristol channel|bay|sound|solent|coastal|"
+                  r"coast|beach|foreshore|shore|irish sea)\b")
+_STILL = re.compile(r"\b(lake|canal|reservoir|mere|navigation|loch|pond|tarn)\b")
+
+
+def water_kind(name):
+    """Rough kind of water an overflow discharges into: sea, estuary, river,
+    lake or canal, or unknown (blank name). A tributary of an estuary is the
+    estuary's kind only if the name says so; anything else named is a river."""
+    n = (name or "").strip().lower()
+    if not n:
+        return "unknown"
+    m = re.search(r"\(\s*([a-z]{1,3})\s*\)\s*$", n)
+    if m and m.group(1) in _SUFFIX:
+        return _SUFFIX[m.group(1)]
+    for rx, kind in ((_ESTUARY, "estuary"), (_SEA, "sea"), (_STILL, "lake or canal")):
+        if rx.search(n):
+            return kind
+    return "river"
 
 
 def t(s):
@@ -84,7 +120,7 @@ def read(path):
 def overflow_histories(spills, offline, last_run):
     """{(company, id): {"cell", "spills": [(start, end)], "offline": [(a, b)]}}
     plus {key: reason} for overflows left out."""
-    by = defaultdict(lambda: {"spills": [], "offline": [], "lat": None, "lon": None})
+    by = defaultdict(lambda: {"spills": [], "offline": [], "lat": None, "lon": None, "water": ""})
     excluded = {}
     durations = defaultdict(list)
     for s in spills:
@@ -93,6 +129,7 @@ def overflow_histories(spills, offline, last_run):
             continue
         o = by[key]
         o["lat"], o["lon"] = s["lat"], s["lon"]
+        o["water"] = s.get("water", "") or o["water"]
         start = t(s["start"])
         if s["flag"] == "long":
             excluded[key] = "long spill (likely stuck sensor)"
@@ -132,7 +169,8 @@ def all_overflows(state_rows, histories, excluded):
             cell = rain.cell_of(r["lat"], r["lon"])
         except (TypeError, ValueError):
             continue
-        out[key] = {"spills": [], "offline": [], "cell": cell, "lat": r["lat"], "lon": r["lon"]}
+        out[key] = {"spills": [], "offline": [], "cell": cell, "lat": r["lat"], "lon": r["lon"],
+                    "water": r.get("water", "")}
     return out
 
 
@@ -173,6 +211,7 @@ def build_rows(overflows, rains, t0, first_run, last_run, lead):
         start += BLOCK_H * H
     rows = []
     for key, o in overflows.items():
+        kind = water_kind(o.get("water"))
         obs = rains["obs"].get(o["cell"], nan_cell)
         if obs is None:
             continue
@@ -192,7 +231,7 @@ def build_rows(overflows, rains, t0, first_run, last_run, lead):
                 continue
             label = overlaps(o["spills"], S, E)
             persist = any(s <= T < e or (e <= T and (T - e) <= RECENT_H * H) for s, e in o["spills"])
-            rows.append({"key": key, "block": S, "y": int(label), "persist": int(persist),
+            rows.append({"key": key, "kind": kind, "block": S, "y": int(label), "persist": int(persist),
                          "before": float(before.sum()), "ahead": float(ahead.sum()),
                          "actual": float(actual.sum())})
     return rows
@@ -264,6 +303,21 @@ def spill_rates(rows):
     return rates
 
 
+def group_scores(test, alerts):
+    """{(group_by, group): {method: scores}} on the test rows, for each kind of
+    water and each company. `alerts` is {method: bool array over test}."""
+    keys = {"kind": [r.get("kind", "unknown") for r in test],
+            "company": [r["key"][0] for r in test]}
+    y = np.array([r["y"] for r in test], bool)
+    out = {}
+    for group_by, labels in keys.items():
+        labels = np.array(labels)
+        for g in sorted(set(labels)):
+            m = labels == g
+            out[(group_by, g)] = {meth: scores(y[m], a[m]) for meth, a in alerts.items()}
+    return out
+
+
 def evaluate(rows, test_days):
     train = [r for r in rows if r["block"].date() not in test_days]
     test = [r for r in rows if r["block"].date() in test_days]
@@ -276,6 +330,7 @@ def evaluate(rows, test_days):
     res = []
     persist = np.array([r["persist"] for r in test], bool)
     res.append(("persistence", scores(yte, persist)))
+    alerts = {"persistence": persist}
     for name, actual in (("rain model", False), ("perfect rain", True)):
         Xtr, Xte = features(train, rates, actual), features(test, rates, actual)
         w = fit_logistic(Xtr, ytr)
@@ -283,10 +338,12 @@ def evaluate(rows, test_days):
         alert = predict(Xte, w) >= th
         res.append((name, scores(yte, alert)))
         if name == "rain model":
+            alerts["rain model"] = alert
             res.append(("either", scores(yte, alert | persist)))
             out["weights"] = [round(float(v), 3) for v in w]
             out["threshold"] = round(th, 4)
     out["results"] = res
+    out["groups"] = group_scores(test, {m: alerts[m] for m in GROUP_METHODS})
     return out
 
 
@@ -312,7 +369,7 @@ def main():
                "overflows": len(overflows), "excluded": defaultdict(int), "leads": {}}
     for reason in excluded.values():
         summary["excluded"][reason] += 1
-    out_rows = []
+    out_rows, group_rows = [], []
     for lead in LEADS:
         rows = build_rows(overflows, rains, t0, first_run, last_run, lead)
         days = sorted({r["block"].date() for r in rows})
@@ -333,12 +390,19 @@ def main():
             print(f"  {method:13} hit {s['hit_rate']!s:>6}  false alarms {s['false_alarm_share']!s:>6}  "
                   f"CSI {s['csi']!s:>6}  alerts {s['alerts']:,}  spill blocks {s['spill_blocks']:,}")
             out_rows.append({"lead_h": lead, "method": method, **s})
-        summary["leads"][lead] = {k: v for k, v in ev.items() if k != "results"}
+        for (group_by, g), by_method in ev["groups"].items():
+            for method, s in by_method.items():
+                group_rows.append({"lead_h": lead, "group_by": group_by, "group": g, "method": method, **s})
+        summary["leads"][lead] = {k: v for k, v in ev.items() if k not in ("results", "groups")}
     OUT.mkdir(exist_ok=True)
     with (OUT / "model_results.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=RESULT_FIELDS)
         w.writeheader()
         w.writerows(out_rows)
+    with (OUT / "model_groups.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=GROUP_FIELDS)
+        w.writeheader()
+        w.writerows(group_rows)
     (OUT / "model_summary.json").write_text(json.dumps(summary, indent=1, default=str))
     print(f"Excluded overflows: {dict(summary['excluded'])}")
     return 0

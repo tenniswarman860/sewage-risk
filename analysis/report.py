@@ -141,13 +141,14 @@ def main():
         L.append("")
 
     L.extend(model_section())
+    L.extend(group_section())
 
     L.append("## Next steps")
     L.append("")
     L.append("1. Keep collecting: the rain history updates daily (GitHub \"Rain history\" workflow), the "
              "overflow log hourly. Re-run this report each session.")
-    L.append("2. As days accumulate: score 1 and 2 days ahead, split results by kind of overflow (sea, "
-             "estuary, river) and water company, and try per-overflow rain thresholds.")
+    L.append("2. As days accumulate: add Scotland (clean since 21 Dec), try per-overflow rain thresholds, "
+             "and watch whether the split by kind of water and company holds up over more days.")
     L.append("3. Mid-January 2027 (4 weeks of data): the go/no-go summary for Will.")
     L.append("")
     (HERE / "REPORT.md").write_text("\n".join(L), encoding="utf-8")
@@ -197,6 +198,72 @@ def csi_chart(results, path):
     o.append("</svg>")
     path.parent.mkdir(exist_ok=True)
     path.write_text("\n".join(o), encoding="utf-8")
+
+
+MIN_SPILL_BLOCKS = 30   # fewer spill blocks than this in a group: too few to judge
+KIND_ORDER = ("sea", "estuary", "river", "lake or canal", "unknown")
+
+
+def group_table(groups, lead, group_by, order=None):
+    """Markdown rows comparing persistence and the rain model per group."""
+    by = {}
+    for r in groups:
+        if int(r["lead_h"]) == lead and r["group_by"] == group_by:
+            by.setdefault(r["group"], {})[r["method"]] = r
+    names = [g for g in (order or ()) if g in by] + sorted(g for g in by if g not in (order or ()))
+    pct = lambda v: f"{float(v) * 100:.0f}%" if v != "" else "–"
+    csi = lambda v: f"{float(v):.2f}" if v != "" else "–"
+    L = []
+    for g in names:
+        p, m = by[g].get("persistence"), by[g].get("rain model")
+        if not p or not m:
+            continue
+        n = int(m["spill_blocks"])
+        if n == 0:
+            continue
+        if n < MIN_SPILL_BLOCKS:
+            verdict = "too few spills to judge"
+        else:
+            d = float(m["csi"] or 0) - float(p["csi"] or 0)
+            verdict = ("rain model better" if d >= 0.03 else
+                       "spilling-now better" if d <= -0.03 else "about level")
+        L.append(f"| {g} | {int(m['rows']):,} | {n:,} | {csi(p['csi'])} | {csi(m['csi'])} "
+                 f"({pct(m['hit_rate'])} caught, {pct(m['false_alarm_share'])} false) | {verdict} |")
+    return L
+
+
+def group_section(path=OUT / "model_groups.csv"):
+    """Forecast skill split by kind of receiving water and by water company."""
+    if not path.exists():
+        return []
+    groups = read(path)
+    leads = sorted({int(r["lead_h"]) for r in groups})
+    if not leads:
+        return []
+    lead = 24 if 24 in leads else leads[-1]
+    when = "same day" if lead == 0 else f"{lead // 24} day{'s' if lead > 24 else ''} ahead"
+    head = ["| {} | Overflow-blocks tested | Blocks with a spill | Spilling now: CSI | Rain model: CSI | Which is better |",
+            "|---|---:|---:|---:|---:|---|"]
+    L = [f"### Split by kind of overflow and by company (calls made {when})", ""]
+    L.append("The same held-out test as above, split up. *Kind of water* is a rough guess from the name the "
+             "company gives the receiving water (\"North Sea\", \"River Tyne Estuary\", \"Bridgewater Canal\"; "
+             "South West Water and Wessex Water also tag names (C) coastal, (E) estuarine, (S) stream). "
+             "Anything else named is counted as a river. Sea and estuary overflows matter most for swimmers "
+             "and surfers on the coast. \"Better\" means a CSI difference of at least 0.03; groups with fewer "
+             f"than {MIN_SPILL_BLOCKS} spill blocks are not judged.")
+    L.append("")
+    L.append(head[0].format("Kind of water"))
+    L.append(head[1])
+    L.extend(group_table(groups, lead, "kind", KIND_ORDER))
+    L.append("")
+    L.append(head[0].format("Water company"))
+    L.append(head[1])
+    L.extend(group_table(groups, lead, "company"))
+    L.append("")
+    L.append("_With so few test days, one wet day at one company can swing these numbers. Treat them as "
+             "a first sketch of where forecasts might help most._")
+    L.append("")
+    return L
 
 
 def rain_coverage_line(rain_dir=ROOT / "data" / "rain_history", today=None):

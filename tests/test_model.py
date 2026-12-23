@@ -66,6 +66,34 @@ class Model(unittest.TestCase):
         w = self.m.fit_logistic(X, y)
         self.assertGreater(w[1], 1)
 
+    def test_rows_carry_kind_and_groups_split_scores(self):
+        self.ofl[("Co", "A")]["water"] = "River Tyne Estuary"
+        self.ofl[("Co2", "B")] = {"cell": "c", "spills": [], "offline": [], "water": "North Sea"}
+        rows = self.rows(0)
+        self.assertEqual({r["kind"] for r in rows}, {"estuary", "sea"})
+        alerts = {"persistence": np.array([r["persist"] for r in rows], bool)}
+        g = self.m.group_scores(rows, alerts)
+        self.assertEqual(g[("kind", "estuary")]["persistence"]["spill_blocks"], 1)
+        self.assertEqual(g[("kind", "sea")]["persistence"]["spill_blocks"], 0)
+        self.assertEqual(g[("company", "Co")]["persistence"]["rows"], 3)
+
+
+class WaterKind(unittest.TestCase):
+    def test_kinds(self):
+        if np is None:
+            self.skipTest("numpy not installed")
+        import model
+        cases = {"North Sea": "sea", "English Channel(C)": "sea", "Atlantic Ocean(T)": "sea",
+                 "Solent": "sea", "Morecambe Bay": "sea", "River Tyne Estuary": "estuary",
+                 "River Exe (Estuarine)": "estuary", "Stonehouse Creek Via Sws (Est)": "estuary",
+                 "Tidal River Orwell": "estuary", "Portsmouth Harbour": "estuary",
+                 "Tributary Of Saltmill Creek(S)": "river", "River Ise": "river",
+                 "Hockley Brook": "river", "Bridgewater Canal": "lake or canal",
+                 "Lake Windermere": "lake or canal", "": "unknown", None: "unknown",
+                 "Drainage Channel": "river", "Bayswater Brook": "river"}
+        for name, kind in cases.items():
+            self.assertEqual(model.water_kind(name), kind, name)
+
 
 if __name__ == "__main__":
     unittest.main()

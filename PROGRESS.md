@@ -11,6 +11,14 @@ Newest first. Each build session adds an entry: what was done, what's next, and 
 - **Helpful for the next steps (optional):** build sessions can't reach data websites directly; only GitHub's workflows can. Rain history now runs fine as a GitHub workflow, so this matters less, but roadmap item 4 (official bathing water list) and live checks would go faster if Will allowed these sites for Claude's cloud sessions (claude.ai → Settings → Capabilities): `environment.data.gov.uk`, `api.open-meteo.com`, `previous-runs-api.open-meteo.com`, `services3.arcgis.com`.
 - **Repo size (no action yet):** the rain history adds roughly 0.2–0.4 MB a day (~100 MB a year). Fine for now; before it gets large, decide whether to keep it in git or move older months to compressed files.
 
+## 2026-12-23 evening (scheduled build session)
+
+- **Forecast results now split by kind of overflow and by water company** (roadmap item 2, the "for which kinds of overflow" part of the go/no-go). `analysis/model.py` guesses the kind of receiving water from its name (sea / estuary / river / lake or canal; uses South West and Wessex Water's (C)/(E)/(S) tags where present) and scores each group separately; results go to `analysis/out/model_groups.csv` and two new tables in `analysis/REPORT.md`. England: ~12,400 river, ~1,000 estuary, ~525 sea, ~240 lake/canal overflows.
+- **Latest scores** (trained 19–21 Dec, tested on 22 Dec, a wet day). Calls made 1 day ahead: rain model CSI 0.30 vs 0.23 for "spilling now / spilled in last 24 h"; 2 days ahead: 0.36 vs 0.18. Split, 1 day ahead: sea 0.22 vs 0.16, estuary 0.27 vs 0.22, river 0.31 vs 0.23; the rain model was ahead at every company with enough spills to judge (biggest gap Severn Trent 0.28 vs 0.14; best overall South West Water 0.57 vs 0.46). Still one test day: a consistent hint, not evidence. False alarms remain high (60–80% of alerts) everywhere except South West Water.
+- 40 tests pass (3 new: water kinds, group scores, report table). Logger and website unchanged, so no logger dispatch and no new review snapshot.
+- Health: hourly logger fine (10/10 feeds every run today; GitHub left a usual gap 12:17→14:58 UTC). Rain history complete 7–22 Dec; all three daily rain runs succeeded.
+- **Next:** add Scotland to the model (clean since 21 Dec; treat earlier Scottish data as unknown); try per-overflow rain thresholds. Then roadmap item 3 (`site/data/latest.json` after each hourly run).
+
 ## 2026-12-22 evening (scheduled build session)
 
 - **Found and fixed: today's rain history run failed.** GitHub started the 04:41 run late (12:06 UTC) and Open-Meteo refused it on the first request: "daily API request limit exceeded". We use ~1,500 of the 10,000 daily calls, so the likely cause is that the limit is per IP address and GitHub's runners share addresses with other users. 21 Dec was therefore missing.

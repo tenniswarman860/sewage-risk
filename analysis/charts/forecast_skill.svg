@@ -1,34 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="420" height="318" font-family="system-ui, sans-serif" font-size="12">
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="318" font-family="system-ui, sans-serif" font-size="12">
 <rect width="100%" height="100%" fill="#ffffff"/>
 <text x="48" y="16" font-weight="600">Forecast skill on held-out days (CSI, higher is better)</text>
-<line x1="48" x2="326" y1="190" y2="190" stroke="#e3e7ee"/>
+<line x1="48" x2="460" y1="190" y2="190" stroke="#e3e7ee"/>
 <text x="42" y="194" text-anchor="end" fill="#555">0</text>
-<line x1="48" x2="326" y1="150.0" y2="150.0" stroke="#e3e7ee"/>
+<line x1="48" x2="460" y1="150.0" y2="150.0" stroke="#e3e7ee"/>
 <text x="42" y="154.0" text-anchor="end" fill="#555">0.25</text>
-<line x1="48" x2="326" y1="110.0" y2="110.0" stroke="#e3e7ee"/>
+<line x1="48" x2="460" y1="110.0" y2="110.0" stroke="#e3e7ee"/>
 <text x="42" y="114.0" text-anchor="end" fill="#555">0.5</text>
-<line x1="48" x2="326" y1="70.0" y2="70.0" stroke="#e3e7ee"/>
+<line x1="48" x2="460" y1="70.0" y2="70.0" stroke="#e3e7ee"/>
 <text x="42" y="74.0" text-anchor="end" fill="#555">0.75</text>
-<line x1="48" x2="326" y1="30" y2="30" stroke="#e3e7ee"/>
+<line x1="48" x2="460" y1="30" y2="30" stroke="#e3e7ee"/>
 <text x="42" y="34" text-anchor="end" fill="#555">1</text>
-<rect x="63.0" y="134.32" width="22" height="55.67999999999999" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.35</title></rect>
-<text x="74.0" y="130.32" text-anchor="middle" font-size="10" fill="#333">0.35</text>
-<rect x="89.0" y="133.52" width="22" height="56.48" fill="#1f5fa8"><title>Rain forecast model: 0.35</title></rect>
-<text x="100.0" y="129.52" text-anchor="middle" font-size="10" fill="#333">0.35</text>
-<rect x="115.0" y="135.76" width="22" height="54.24" fill="#2a9d8f"><title>Either of the two: 0.34</title></rect>
-<text x="126.0" y="131.76" text-anchor="middle" font-size="10" fill="#333">0.34</text>
-<rect x="141.0" y="133.2" width="22" height="56.8" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.35</title></rect>
-<text x="152.0" y="129.2" text-anchor="middle" font-size="10" fill="#333">0.35</text>
+<rect x="63.0" y="154.0" width="22" height="36.0" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.23</title></rect>
+<text x="74.0" y="150.0" text-anchor="middle" font-size="10" fill="#333">0.23</text>
+<rect x="89.0" y="127.75999999999999" width="22" height="62.24" fill="#1f5fa8"><title>Rain forecast model: 0.39</title></rect>
+<text x="100.0" y="123.75999999999999" text-anchor="middle" font-size="10" fill="#333">0.39</text>
+<rect x="115.0" y="156.56" width="22" height="33.44" fill="#2a9d8f"><title>Either of the two: 0.21</title></rect>
+<text x="126.0" y="152.56" text-anchor="middle" font-size="10" fill="#333">0.21</text>
+<rect x="141.0" y="125.36" width="22" height="64.64" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.40</title></rect>
+<text x="152.0" y="121.36" text-anchor="middle" font-size="10" fill="#333">0.40</text>
 <text x="113.0" y="208" text-anchor="middle">same day</text>
-<rect x="197.0" y="151.12" width="22" height="38.879999999999995" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.24</title></rect>
-<text x="208.0" y="147.12" text-anchor="middle" font-size="10" fill="#333">0.24</text>
-<rect x="223.0" y="135.28" width="22" height="54.720000000000006" fill="#1f5fa8"><title>Rain forecast model: 0.34</title></rect>
-<text x="234.0" y="131.28" text-anchor="middle" font-size="10" fill="#333">0.34</text>
-<rect x="249.0" y="150.48000000000002" width="22" height="39.519999999999996" fill="#2a9d8f"><title>Either of the two: 0.25</title></rect>
-<text x="260.0" y="146.48000000000002" text-anchor="middle" font-size="10" fill="#333">0.25</text>
-<rect x="275.0" y="137.04" width="22" height="52.96" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.33</title></rect>
-<text x="286.0" y="133.04" text-anchor="middle" font-size="10" fill="#333">0.33</text>
+<rect x="197.0" y="153.51999999999998" width="22" height="36.480000000000004" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.23</title></rect>
+<text x="208.0" y="149.51999999999998" text-anchor="middle" font-size="10" fill="#333">0.23</text>
+<rect x="223.0" y="141.52" width="22" height="48.48" fill="#1f5fa8"><title>Rain forecast model: 0.30</title></rect>
+<text x="234.0" y="137.52" text-anchor="middle" font-size="10" fill="#333">0.30</text>
+<rect x="249.0" y="156.72" width="22" height="33.28" fill="#2a9d8f"><title>Either of the two: 0.21</title></rect>
+<text x="260.0" y="152.72" text-anchor="middle" font-size="10" fill="#333">0.21</text>
+<rect x="275.0" y="147.44" width="22" height="42.56" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.27</title></rect>
+<text x="286.0" y="143.44" text-anchor="middle" font-size="10" fill="#333">0.27</text>
 <text x="247.0" y="208" text-anchor="middle">1 day ahead</text>
+<rect x="331.0" y="161.68" width="22" height="28.32" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.18</title></rect>
+<text x="342.0" y="157.68" text-anchor="middle" font-size="10" fill="#333">0.18</text>
+<rect x="357.0" y="133.2" width="22" height="56.8" fill="#1f5fa8"><title>Rain forecast model: 0.35</title></rect>
+<text x="368.0" y="129.2" text-anchor="middle" font-size="10" fill="#333">0.35</text>
+<rect x="383.0" y="162.0" width="22" height="28.0" fill="#2a9d8f"><title>Either of the two: 0.17</title></rect>
+<text x="394.0" y="158.0" text-anchor="middle" font-size="10" fill="#333">0.17</text>
+<rect x="409.0" y="157.84" width="22" height="32.160000000000004" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.20</title></rect>
+<text x="420.0" y="153.84" text-anchor="middle" font-size="10" fill="#333">0.20</text>
+<text x="381.0" y="208" text-anchor="middle">2 days ahead</text>
 <rect x="48" y="226" width="12" height="12" fill="#8a94a6"/>
 <text x="66" y="236">Spilling now / spilled in last 24 h</text>
 <rect x="48" y="244" width="12" height="12" fill="#1f5fa8"/>

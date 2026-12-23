@@ -25,5 +25,22 @@ class RainCoverage(unittest.TestCase):
             self.assertIn("none saved", report.rain_coverage_line(Path(tmp)))
 
 
+class GroupTable(unittest.TestCase):
+    def row(self, group, method, spills, csi):
+        return {"lead_h": "24", "group_by": "kind", "group": group, "method": method, "rows": "100",
+                "spill_blocks": str(spills), "hit_rate": "0.5", "false_alarm_share": "0.5", "csi": str(csi)}
+
+    def test_verdicts_and_order(self):
+        g = [self.row("river", "persistence", 50, 0.2), self.row("river", "rain model", 50, 0.3),
+             self.row("sea", "persistence", 40, 0.3), self.row("sea", "rain model", 40, 0.31),
+             self.row("estuary", "persistence", 5, 0.1), self.row("estuary", "rain model", 5, 0.5),
+             self.row("unknown", "persistence", 0, ""), self.row("unknown", "rain model", 0, "")]
+        L = report.group_table(g, 24, "kind", report.KIND_ORDER)
+        self.assertEqual(len(L), 3)                     # unknown (no spills) left out
+        self.assertTrue(L[0].startswith("| sea ") and "about level" in L[0])
+        self.assertIn("too few spills", L[1])
+        self.assertIn("rain model better", L[2])
+
+
 if __name__ == "__main__":
     unittest.main()
