@@ -19,7 +19,7 @@ h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;line-heigh
 button{font:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--watch);outline-offset:2px}
 .b{display:inline-block;font-weight:600;font-size:13px;padding:3px 10px;border-radius:99px;color:#10232b}
-.b.LOW{background:var(--low);color:#fff}.b.WATCH{background:var(--watch)}.b.ELEVATED{background:var(--elev)}.b.HIGH{background:var(--high);color:#fff}
+.b.UNKNOWN{background:#c3d0d4;color:#10232b}.b.LOW{background:var(--low);color:#fff}.b.WATCH{background:var(--watch)}.b.ELEVATED{background:var(--elev)}.b.HIGH{background:var(--high);color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -54,9 +54,9 @@ header nav a:hover{opacity:1;text-decoration:underline}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 </style>
 <section class="hero band" id="top"><div class="wrap">
-  <h1 id="headline">No overflows are spilling on the Chichester coast, but rain is on the way</h1>
+  <h1 id="headline">Sewage risk on the Chichester coast</h1>
   <p class="sub" id="subline"></p>
-  <span class="proto">Prototype using a real data snapshot taken Sat 19 Dec 2026, 00:07</span>
+  <span class="proto" id="proto">Prototype using a real data snapshot</span>
   <div class="counts" id="counts"></div>
   <div class="mapbox" id="map" aria-label="Map of spots and storm overflows">
     <svg id="mapsvg" role="img" aria-label="Spots and storm overflows plotted to scale"></svg>
@@ -100,6 +100,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 th{font-size:13px;color:var(--mute);font-weight:500}
 td.n{text-align:right;font-variant-numeric:tabular-nums}
+.outlook{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+.outlook div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.outlook .d{display:block;font-weight:600;margin-bottom:6px}
+.outlook .mm{display:block;font-size:13px;color:var(--mute);margin-top:6px}
+@media(max-width:420px){.outlook{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hist{border:1px dashed var(--line);border-radius:10px;padding:14px;color:var(--mute);font-size:15px}
 </style>
 <section class="band" id="spots"><div class="wrap main">
@@ -132,15 +137,19 @@ footer a{color:inherit}
   </div>
   <p class="warn"><b>A risk guide, not a safety guarantee.</b> Monitor data shows when an overflow is triggered, not measured water quality. Rivers and tides carry pollution further than 3 km, and offline monitors leave gaps. If in doubt, stay out, especially after heavy rain.</p>
 </div></section>
-<footer>Overflow data: Southern Water via the National Storm Overflow Hub. Rain: Open-Meteo (CC BY 4.0). Coastline: © OpenStreetMap contributors (ODbL), via geo-maps. Prototype, not for public use.</footer>
+<footer>Overflow data: Southern Water via the National Storm Overflow Hub. Unknown (grey) means a nearby monitor is offline or data is missing: never read it as safe. Rain: Open-Meteo (CC BY 4.0). Coastline: © OpenStreetMap contributors (ODbL), via geo-maps. Prototype, not for public use.</footer>
 
 <script>
 {
 const DATA = __DATA__;
 const LAND = __LAND__;
-const ORDER = ["HIGH","ELEVATED","WATCH","LOW"];
-const COL = {LOW:"#2e9d74",WATCH:"#e9b824",ELEVATED:"#ee7a2b",HIGH:"#dd3b33"};
-const WORD = {LOW:"Low risk",WATCH:"Watch",ELEVATED:"Elevated",HIGH:"High risk"};
+const ORDER = ["HIGH","ELEVATED","WATCH","UNKNOWN","LOW"];
+const COL = {LOW:"#2e9d74",WATCH:"#e9b824",ELEVATED:"#ee7a2b",HIGH:"#dd3b33",UNKNOWN:"#c3d0d4"};
+const WORD = {LOW:"Low risk",WATCH:"Watch",ELEVATED:"Elevated",HIGH:"High risk",UNKNOWN:"Unknown"};
+const ASOF = new Date(DATA.data_as_of || DATA.generated || DATA.snapshot);
+const fmtT = d => d.toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Europe/London"});
+const fmtD = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",timeZone:"Europe/London"});
+const r24 = s => s.rain ? s.rain.next24 : null;
 const spots = DATA.spots.slice().sort((a,b)=>ORDER.indexOf(a.level)-ORDER.indexOf(b.level));
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const slug = n => "spot-"+n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-+$/,"");
@@ -152,9 +161,20 @@ let cur = spots[0].name;
 /* summary */
 const n = l => spots.filter(s=>s.level===l).length;
 const active = DATA.overflows.filter(o=>o.status===1).length;
-const maxRain = Math.max(...spots.map(s=>s.rain.next24));
+const maxRain = Math.max(0, ...spots.map(r24).filter(v=>v!=null));
+const ahead = spots.filter(s=>(s.outlook||[]).slice(1).some(o=>o.level==="WATCH"||o.level==="ELEVATED"));
+document.getElementById("proto").textContent = `Prototype using a real data snapshot taken ${fmtT(ASOF)}`;
+document.getElementById("headline").textContent =
+  n("HIGH") ? `Sewage is spilling near ${n("HIGH")} spot${n("HIGH")===1?"":"s"} on the Chichester coast`
+  : n("ELEVATED") ? `Recent spills near ${n("ELEVATED")} spot${n("ELEVATED")===1?"":"s"} on the Chichester coast`
+  : n("UNKNOWN") === spots.length ? "The picture on the Chichester coast is unknown right now"
+  : (active ? "No overflows are spilling near the spots" : "No overflows are spilling on the Chichester coast")
+    + (n("WATCH") || ahead.length ? ", but rain is on the way" : ", and little rain is forecast");
 document.getElementById("subline").textContent =
-  `${active===0?"None":active} of ${DATA.overflows.length} monitored overflows in the area ${active===1?"is":"are"} spilling. Up to ${maxRain} mm of rain is forecast in the next 24 hours, enough to set some off, so ${n("WATCH")} spots are on watch.`;
+  `${active===0?"None":active} of ${DATA.overflows.length} monitored overflows in the area ${active===1?"is":"are"} spilling. Up to ${maxRain} mm of rain is forecast in the next 24 hours` +
+  (n("WATCH") ? `, enough to set some off, so ${n("WATCH")} spot${n("WATCH")===1?" is":"s are"} on watch.` : ".") +
+  (ahead.length ? ` Rain later in the next 3 days could raise the risk at ${ahead.length} spot${ahead.length===1?"":"s"}.` : "") +
+  (n("UNKNOWN") ? ` ${n("UNKNOWN")} spot${n("UNKNOWN")===1?" is":"s are"} unknown because a nearby monitor is offline or data is missing.` : "");
 document.getElementById("counts").innerHTML = ORDER.filter(n).map(l=>
   `<div><span class="b ${l}">${WORD[l]}</span><strong>${n(l)}</strong></div>`).join("");
 
@@ -199,7 +219,7 @@ function drawList(){
     `<li><button type="button" data-n="${esc(s.name)}" aria-pressed="${s.name===cur}">
       <span class="nm">${saved.includes(s.name)?'<span class="star" aria-label="saved">★</span> ':""}${esc(s.name)}</span>
       <span class="b ${s.level}">${WORD[s.level]}</span>
-      <span class="rn">${s.rain.next24} mm rain next 24 h · ${s.nearby.length} overflow${s.nearby.length===1?"":"s"} within 3 km</span></button></li>`).join("");
+      <span class="rn">${r24(s)==null?"Rain unavailable":r24(s)+" mm rain next 24 h"} · ${s.nearby.length} overflow${s.nearby.length===1?"":"s"} within 3 km</span></button></li>`).join("");
 }
 document.getElementById("list").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pick(b.dataset.n, true); });
 
@@ -211,15 +231,18 @@ function drawDetail(){
   document.getElementById("detail").innerHTML = `
     <div class="dhead"><h2>${esc(s.name)}</h2>
       <button type="button" class="save" id="save" aria-pressed="${isSaved}">${isSaved?"★ Saved":"☆ Save spot"}</button></div>
-    <div class="big"><span class="b ${s.level}">${WORD[s.level]}</span><span class="note">as of Sat 19 Dec, 00:07</span></div>
+    <div class="big"><span class="b ${s.level}">${WORD[s.level]}</span><span class="note">now, as of ${esc(fmtT(ASOF))}</span></div>
     <ul class="reasons">${s.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+    ${(s.outlook||[]).length ? `<h3>Outlook: today and the next 3 days</h3>
+    <div class="outlook">${s.outlook.map((o,i)=>`<div><span class="d">${i===0?"Today":esc(fmtD(o.date))}</span><span class="b ${o.level}">${WORD[o.level]}</span><span class="mm">${o.rain_mm==null?"rain unknown":o.rain_mm+" mm rain"}</span></div>`).join("")}</div>
+    <p class="note">Experimental: based on forecast rain and whether overflows within 3 km have spilled in the last 90 days. We're testing how well rain predicts spills before relying on it.</p>` : ""}
     <div class="figs">
-      <div><strong>${s.rain.past48}</strong><span>mm rain, last 48 h</span></div>
-      <div><strong>${s.rain.next24}</strong><span>mm forecast, next 24 h</span></div>
+      <div><strong>${s.rain?s.rain.past48:"–"}</strong><span>mm rain, last 48 h</span></div>
+      <div><strong>${s.rain?s.rain.next24:"–"}</strong><span>mm forecast, next 24 h</span></div>
       <div><strong>${s.nearby.filter(o=>o.status===1).length}</strong><span>overflows spilling within 3 km</span></div>
     </div>
     <h3>Rain, 48 hours either side of now</h3>
-    <svg id="rain" role="img" aria-label="Hourly rainfall chart"></svg>
+    ${s.hourly ? `<svg id="rain" role="img" aria-label="Hourly rainfall chart"></svg>` : `<p class="note">Hourly rain isn't available for this snapshot.</p>`}
     <h3>Overflows within 3 km</h3>
     ${s.nearby.length ? `<div class="scroll"><table><thead><tr><th>Overflow</th><th>Drains into</th><th class="n">Distance</th><th>Last spill ended</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<p class="note">None within 3 km. Overflows further away, or upstream in a harbour or river, can still affect the water here. Mapping that is the next step.</p>`}

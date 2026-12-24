@@ -3,3 +3,4 @@ sewage_report.html
 __pycache__/
 analysis/out/
 site/data/*.tmp
+site/prototype/out/

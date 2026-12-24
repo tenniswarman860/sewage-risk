@@ -115,5 +115,17 @@ class Latest(unittest.TestCase):
             self.assertNotIn("0.0,", p.read_text())   # whole numbers written as ints
 
 
+
+class PrototypeBuild(unittest.TestCase):
+    def test_build_fills_template(self):
+        sys.path.insert(0, str(ROOT / "site" / "prototype"))
+        import build
+        for data in (ROOT / "site" / "prototype" / "snapshot_2026-12-19.json", ROOT / "site" / "data" / "latest.json"):
+            html = build.build(data)
+            self.assertNotIn("__DATA__", html)
+            self.assertNotIn("__LAND__", html)
+            self.assertIn("not a safety guarantee", html)
+
+
 if __name__ == "__main__":
     unittest.main()
