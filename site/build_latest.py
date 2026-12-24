@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""
+Write site/data/latest.json: the current risk picture for every spot, for the
+website. Runs after each hourly logger run (.github/workflows/log.yml).
+
+    python3 site/build_latest.py              # fetch rain, write the file
+    python3 site/build_latest.py --no-fetch   # no network: rain from the last logger row only
+
+Reads data/state.csv and data/runs.csv (written by logger.py) and fetches
+spot rainfall (past 48 h, next 3 days) from Open-Meteo in one request.
+Standard library only. A failure here never affects the logger itself.
+
+Levels: HIGH / ELEVATED / WATCH / LOW from sewage_risk.assess_spot, plus
+UNKNOWN: a spot is never shown as LOW (green) when a nearby monitor is
+offline, its company's feed failed, the monitor data is stale, or rain
+is unavailable.
+
+The "outlook" per spot (today + next 3 days) is an experimental rain rule,
+not yet the validated forecast model (roadmap item 2): rain that day of
+10 mm or more -> WATCH, 20 mm or more -> ELEVATED, if an overflow within
+3 km has spilled in the last 90 days. Today's outlook also includes the live
+level. Every level stays a risk guide, not a water quality test.
+"""
+
+import csv
+import datetime as dt
+import json
+import sys
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import sewage_risk as sr  # noqa: E402
+
+try:
+    from zoneinfo import ZoneInfo
+    LOCAL = ZoneInfo("Europe/London")
+except Exception:          # no tz database: fall back to UTC days
+    LOCAL = dt.timezone.utc
+
+DATA = ROOT / "data"
+OUT = Path(__file__).resolve().parent / "data" / "latest.json"
+FORECAST_API = "https://api.open-meteo.com/v1/forecast"
+STALE_H = 3               # monitor data older than this: every spot UNKNOWN
+AREA_KM = 10              # overflows this close to any spot go in "overflows" (for the map)
+OUTLOOK_DAYS = 4          # today + 3 days
+LEVELS = ["UNKNOWN"] + sr.LEVELS
+SOURCES = [
+    "Storm overflow status: water company feeds via the National Storm Overflow Hub (England) "
+    "and Scottish Water (Open Government Licence).",
+    "Rainfall: Open-Meteo (open-meteo.com), CC BY 4.0, non-commercial use.",
+]
+DISCLAIMER = ("A risk guide based on storm overflow monitors and rainfall, not a water quality test "
+              "or a safety guarantee. Offline or missing monitors show as unknown.")
+
+
+def utc(s):
+    if not s:
+        return None
+    d = dt.datetime.fromisoformat(s)
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
+def read_csv(path):
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def load_overflows(state_rows):
+    """data/state.csv rows -> the overflow dicts sewage_risk.assess_spot expects."""
+    out = []
+    for r in state_rows:
+        try:
+            lat, lon = float(r["lat"]), float(r["lon"])
+            status = int(r["status"])
+        except (TypeError, ValueError):
+            continue
+        out.append({"id": r["id"], "company": r["company"], "status": status,
+                    "status_start": utc(r.get("status_start")), "event_start": utc(r.get("event_start")),
+                    "event_end": utc(r.get("event_end")), "lat": lat, "lon": lon,
+                    "water": (r.get("water") or "").strip()})
+    return out
+
+
+def last_run(runs_rows):
+    """(time of the last logger run, set of companies whose feed failed in it)."""
+    if not runs_rows:
+        return None, set()
+    r = runs_rows[-1]
+    return utc(r["run_at"]), {c for c in (r.get("feeds_failed") or "").split(";") if c}
+
+
+# --------------------------------------------------------------------------
+# Rain
+# --------------------------------------------------------------------------
+
+def fetch_rain_all(spots, now, fetch=sr.fetch_json):
+    """{spot: {"past48", "next24", "next48", "hourly": [96], "days": [(date, mm)]}}
+    from one Open-Meteo request for all spots. Raises on failure."""
+    names = list(spots)
+    data = fetch(FORECAST_API, {
+        "latitude": ",".join(f"{spots[n][0]:.4f}" for n in names),
+        "longitude": ",".join(f"{spots[n][1]:.4f}" for n in names),
+        "hourly": "precipitation", "past_days": 2, "forecast_days": OUTLOOK_DAYS + 1,
+        "timezone": "UTC"})
+    if isinstance(data, dict):
+        data = [data]
+    if len(data) != len(names):
+        raise RuntimeError(f"rain for {len(data)} locations, expected {len(names)}")
+    return {n: rain_summary(d["hourly"]["time"], d["hourly"]["precipitation"], now)
+            for n, d in zip(names, data)}
+
+
+def num(v):
+    """Round to 0.1 mm; whole numbers as ints (keeps the file small)."""
+    v = round(v, 1)
+    return int(v) if v == int(v) else v
+
+
+def rain_summary(times, values, now):
+    hour0 = now.replace(minute=0, second=0, microsecond=0)
+    series = {}
+    for t, v in zip(times, values):
+        series[dt.datetime.fromisoformat(t).replace(tzinfo=dt.timezone.utc)] = v
+    hourly = [series.get(hour0 + dt.timedelta(hours=h)) for h in range(-48, 48)]
+    if any(v is None for v in hourly):
+        raise RuntimeError("rain series has gaps")
+    hourly = [num(v) for v in hourly]
+    total = lambda a, b: num(sum(hourly[48 + a:48 + b]))
+    today = now.astimezone(LOCAL).date()
+    days = []
+    for k in range(OUTLOOK_DAYS):
+        d = today + dt.timedelta(days=k)
+        vals = [v for t, v in series.items() if t.astimezone(LOCAL).date() == d]
+        days.append((d, num(sum(v for v in vals if v is not None))
+                     if len(vals) >= 23 and None not in vals else None))
+    return {"past48": total(-48, 0), "next24": total(0, 24), "next48": total(0, 48),
+            "hourly": hourly, "days": days}
+
+
+def logged_rain(rain_rows, now, max_age_h=2):
+    """Fallback: rain totals from the logger's last row per spot (no hourly)."""
+    out = {}
+    for r in rain_rows:
+        when = utc(r["run_at"])
+        if when and (now - when).total_seconds() <= max_age_h * 3600:
+            out[r["spot"]] = {"past48": float(r["past48_mm"]), "next24": float(r["next24_mm"]),
+                              "next48": float(r["next48_mm"]), "hourly": None, "days": None}
+    return out
+
+
+# --------------------------------------------------------------------------
+# Spots
+# --------------------------------------------------------------------------
+
+def outlook(level_now, rain, spilled_lately):
+    """[{date, rain_mm, level}] for today + 3 days (experimental rain rule)."""
+    if not rain or not rain.get("days"):
+        return []
+    out = []
+    for k, (d, mm) in enumerate(rain["days"]):
+        if mm is None:
+            lvl = "UNKNOWN"
+        elif spilled_lately and mm >= sr.RAIN_ELEVATED_MM:
+            lvl = "ELEVATED"
+        elif spilled_lately and mm >= sr.RAIN_WATCH_MM:
+            lvl = "WATCH"
+        else:
+            lvl = "LOW"
+        if k == 0 and (LEVELS.index(level_now) > LEVELS.index(lvl)
+                       or (level_now == "UNKNOWN" and lvl == "LOW")):
+            lvl = level_now       # today is at least the live level; never green if live is unknown
+        out.append({"date": d.isoformat(), "rain_mm": mm, "level": lvl})
+    return out
+
+
+def spot_entry(name, lat, lon, overflows, rain, now, failed, stale_h):
+    rain_core = {k: rain[k] for k in ("past48", "next24", "next48")} if rain else None
+    r = sr.assess_spot(name, lat, lon, overflows, rain_core, sr.RADIUS_KM, now)
+    level, reasons = r["level"], list(r["reasons"])
+    nearby = r["nearby"]
+    unknown_why = []
+    if stale_h is not None:
+        unknown_why.append(f"Monitor data is {stale_h:.0f} h old, so the current picture is unknown")
+    feed_down = sorted({o["company"] for o in nearby if o["company"] in failed})
+    if feed_down:
+        unknown_why.append(f"{', '.join(feed_down)} data didn't update in the last hour")
+    if r["offline"]:
+        unknown_why.append("")    # counts, but assess_spot already gives the reason
+    if not rain:
+        unknown_why.append("Rain data is unavailable right now")
+    if stale_h is not None:
+        level = "UNKNOWN"
+    elif unknown_why and level == "LOW":
+        level = "UNKNOWN"
+    reasons = [w for w in unknown_why if w] + [w for w in reasons if not (level == "UNKNOWN"
+                                                                        and "none spilling" in w)]
+    spilled_lately = any(o["event_end"] and sr.hours_ago(o["event_end"], now) <= sr.ACTIVE_LAST_DAYS * 24
+                         for o in nearby)
+    return {
+        "name": name, "lat": round(lat, 5), "lon": round(lon, 5), "level": level, "reasons": reasons,
+        "rain": rain_core, "hourly": rain.get("hourly") if rain else None,
+        "outlook": outlook(level, rain, spilled_lately),
+        "nearby": [compact(o, now, dist=o["dist"]) for o in nearby],
+    }
+
+
+def ended_h(o, now):
+    h = sr.hours_ago(o["event_end"], now)
+    return None if h is None or h < 0 else round(h)
+
+
+def compact(o, now, dist=None):
+    c = {"id": o["id"], "company": o["company"], "water": o["water"].title(), "status": o["status"],
+         "endedH": ended_h(o, now)}
+    if dist is not None:
+        c["dist"] = dist
+    else:
+        c["lat"], c["lon"] = round(o["lat"], 5), round(o["lon"], 5)
+    if o["status"] == 1 and o["status_start"]:
+        c["sinceH"] = round(sr.hours_ago(o["status_start"], now), 1)
+    return c
+
+
+def build(now, state_rows, runs_rows, rains, spots=None):
+    spots = spots or sr.SPOTS
+    overflows = load_overflows(state_rows)
+    run_at, failed = last_run(runs_rows)
+    age_h = (now - run_at).total_seconds() / 3600 if run_at else 999
+    stale_h = age_h if age_h > STALE_H else None
+    entries = [spot_entry(n, lat, lon, overflows, rains.get(n), now, failed, stale_h)
+               for n, (lat, lon) in spots.items()]
+    area = [o for o in overflows
+            if any(sr.distance_km(lat, lon, o["lat"], o["lon"]) <= AREA_KM for lat, lon in spots.values())]
+    return {
+        "generated": now.isoformat(timespec="seconds"),
+        "data_as_of": run_at.isoformat(timespec="seconds") if run_at else None,
+        "feeds_failed": sorted(failed),
+        "radius_km": sr.RADIUS_KM,
+        "outlook_method": "experimental rain rule (10 mm/day: watch, 20 mm/day: elevated, "
+                          "where a nearby overflow spilled in the last 90 days); not yet validated",
+        "disclaimer": DISCLAIMER,
+        "sources": SOURCES,
+        "spots": entries,
+        "overflows": [compact(o, now) for o in sorted(area, key=lambda o: o["id"])],
+    }
+
+
+def write(doc, path=OUT):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return len(text)
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    state = read_csv(DATA / "state.csv")
+    if not state:
+        print("No data/state.csv yet; nothing written.", file=sys.stderr)
+        return 1
+    runs = read_csv(DATA / "runs.csv")
+    rains = {}
+    if "--no-fetch" not in argv:
+        try:
+            rains = fetch_rain_all(sr.SPOTS, now)
+        except Exception as e:
+            print(f"WARNING: rain fetch failed ({e}); using the logger's last rain row", file=sys.stderr)
+    if not rains:
+        rain_rows = read_csv(DATA / "rain" / f"{now:%Y-%m}.csv")
+        rains = logged_rain(rain_rows, now)
+    doc = build(now, state, runs, rains)
+    size = write(doc)
+    levels = [s["level"] for s in doc["spots"]]
+    print(f"wrote {OUT.relative_to(ROOT)} ({size:,} bytes): "
+          + ", ".join(f"{levels.count(l)} {l}" for l in LEVELS if l in levels))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

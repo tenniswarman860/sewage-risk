@@ -34,7 +34,10 @@ jobs:
           while true; do
             git pull --rebase --quiet || true
             python logger.py || echo "Logger failed this hour"
+            # Website data (site/data/latest.json); never blocks the log
+            timeout 300 python site/build_latest.py || echo "latest.json not updated this hour"
             git add data
+            git add site/data 2>/dev/null || true
             if ! git diff --cached --quiet; then
               git commit -q -m "Log $(date -u +'%Y-%m-%d %H:%M') UTC"
               for try in 1 2 3; do

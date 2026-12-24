@@ -2,7 +2,8 @@ name: Check feeds (dry run)
 
 # Manual only. Fetches every overflow feed and prints a summary and sample
 # rows per feed, so feed changes can be checked from the Actions log.
-# Writes and commits nothing.
+# Also builds the website data file once (inside the runner only) to check
+# the spot rain fetch. Commits nothing.
 on:
   workflow_dispatch: {}
 
@@ -19,3 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python logger.py --dry-run
+      - name: Build website data once (not committed)
+        run: |
+          python site/build_latest.py
+          python -c "import json; d=json.load(open('site/data/latest.json')); print(json.dumps({k: d[k] for k in ('generated','data_as_of','feeds_failed')})); [print(s['level'], s['name'], s['rain'], 'hourly' if s['hourly'] else 'NO HOURLY', [o['level'] for o in s['outlook']], s['reasons']) for s in d['spots']]"
