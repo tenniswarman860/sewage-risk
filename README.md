@@ -12,6 +12,8 @@ Every hour GitHub runs `logger.py`, which:
 - adds one summary line per run to `data/runs.csv` (how many overflows are spilling across England)
 - logs past and forecast rainfall at the spots listed in `sewage_risk.py` to `data/rain/YYYY-MM.csv`
 
+After each hourly log, `site/build_latest.py` writes `site/data/latest.json` for the website: each spot's risk now (HIGH / ELEVATED / WATCH / LOW, or UNKNOWN when a monitor is offline or data is missing), the reasons, nearby overflows, 96 hours of rain and an experimental 4-day rain outlook. `python3 site/prototype/build.py` turns it into the self-contained review page (`site/prototype/out/index.html`).
+
 Every day (04:41 UTC) the **Rain history** workflow runs `analysis/rain.py`, which saves past hourly rain, plus what was forecast for each hour 1, 2 and 3 days earlier, for ~1,500 grid cells covering every overflow (`data/rain_history/`). Run it by hand with a larger *days* value to backfill.
 
 ## Forecast analysis
