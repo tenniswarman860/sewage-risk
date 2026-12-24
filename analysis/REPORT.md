@@ -1,6 +1,6 @@
 # Forecast feasibility report
 
-_Generated 23 Dec 2026 19:44 UTC by `analysis/report.py`. Data: Sat 19 Dec 00:58 to Wed 23 Dec 18:58 UTC (114 hours)._
+_Generated 24 Dec 2026 19:45 UTC by `analysis/report.py`. Data: Sat 19 Dec 00:58 to Thu 24 Dec 19:32 UTC (139 hours)._
 
 **Status: collecting data.** The question this report will answer (around mid-January 2027, with 4 weeks of data): can rain forecasts predict storm overflow spills early enough to be useful, and better than simply reporting spills that have already started? Until then it shows what the logged history looks like. Numbers this early say nothing about forecasting yet.
 
@@ -10,20 +10,20 @@ Spills that were happening at any point while the logger was running. Start and 
 
 | Water company | Spills | Still going | Median length | End known exactly | End bounded | Logging gaps |
 |---|---:|---:|---:|---:|---:|---:|
-| Anglian Water | 1,169 | 4 | 14 min | 1,030 | 135 | 9 (20.4 h) |
-| Northumbrian Water | 618 | 6 | 23 min | 575 | 37 | 9 (20.4 h) |
-| Severn Trent Water | 527 | 6 | 49 min | 470 | 51 | 9 (20.4 h) |
-| South West Water | 3,312 | 94 | 28 min | 2,650 | 567 | 9 (20.4 h) |
-| Southern Water | 1,458 | 13 | 49 min | 1,262 | 183 | 9 (20.4 h) |
-| Thames Water | 399 | 3 | 75 min | 339 | 57 | 9 (20.4 h) |
-| United Utilities | 1,666 | 29 | 39 min | 1,473 | 128 | 9 (20.4 h) |
-| Wessex Water | 1,551 | 18 | 28 min | 1,176 | 356 | 9 (20.4 h) |
-| Yorkshire Water | 739 | 4 | 17 min | 655 | 79 | 9 (20.4 h) |
-| **All England** | **11,439** | **177** | | **9,630** | **1,593** | |
+| Anglian Water | 1,259 | 3 | 15 min | 1,108 | 148 | 11 (23.2 h) |
+| Northumbrian Water | 681 | 2 | 24 min | 635 | 44 | 11 (23.2 h) |
+| Severn Trent Water | 565 | 2 | 47 min | 501 | 62 | 11 (23.2 h) |
+| South West Water | 3,632 | 84 | 28 min | 2,901 | 645 | 11 (23.2 h) |
+| Southern Water | 1,503 | 8 | 49 min | 1,307 | 188 | 11 (23.2 h) |
+| Thames Water | 411 | 4 | 75 min | 348 | 59 | 11 (23.2 h) |
+| United Utilities | 1,881 | 26 | 37 min | 1,651 | 160 | 11 (23.2 h) |
+| Wessex Water | 1,688 | 9 | 29 min | 1,275 | 403 | 11 (23.2 h) |
+| Yorkshire Water | 784 | 3 | 16 min | 698 | 82 | 11 (23.2 h) |
+| **All England** | **12,404** | **141** | | **10,424** | **1,791** | |
 
-- 27 England spills have lasted a week or more: often a stuck sensor rather than a real spill. They're flagged and will be left out of model training.
+- 35 England spills have lasted a week or more: often a stuck sensor rather than a real spill. They're flagged and will be left out of model training.
 - Logging gaps: the GitHub schedule started late on 19 Dec, so there are a few multi-hour gaps on the first day. A spill is only missed if two whole spills happen inside one gap.
-- **Scotland is excluded for now.** Scottish Water's published data was frozen from 18 Dec 22:25 UTC until about midnight on 20/21 Dec 2026 (the logger recorded it as *unknown* meanwhile). It has updated normally since and will be added once it has a few clean days.
+- **Scotland is not in this table.** Scottish Water's published data was frozen from 18 Dec 22:25 UTC until about midnight on 20/21 Dec 2026 (the logger recorded it as *unknown* meanwhile). It has updated normally since; the forecast test below uses Scottish data from 21 Dec 00:24 UTC on.
 
 ## Will's Sussex spots
 
@@ -38,7 +38,7 @@ Spills during logging at overflows within 3 km of each spot, with the rain logge
 | Selsey (East Beach) | 4 | 1 | 0–31 mm |
 | Pagham | 4 | 20 | 0–30 mm |
 | Bognor Regis | 6 | 0 | 0–28 mm |
-| Littlehampton | 5 | 0 | 1–26 mm |
+| Littlehampton | 5 | 0 | 0–26 mm |
 
 <details><summary>Every Sussex spill logged so far</summary>
 
@@ -72,62 +72,74 @@ Early observation: an overflow that logs very short spills (a few minutes) at re
 
 ## Forecast test (first look)
 
-For every England overflow and every 6-hour block of the day: will it spill at some point in that block? Each method makes its call before the block starts, using only what would have been known then (rain already fallen, and the rain *forecast* at that time). It is trained on the earlier days and scored on the later ones it has never seen.
+For every England and Scotland overflow and every 6-hour block of the day: will it spill at some point in that block? Each method makes its call before the block starts, using only what would have been known then (rain already fallen, and the rain *forecast* at that time). It is trained on the earlier days and scored on the later ones it has never seen.
 
 ![Forecast skill chart](charts/forecast_skill.svg)
 
 | When the call is made | Method | Caught (hit rate) | False alarms | Skill (CSI) | Alerts | Blocks with a spill |
 |---|---|---:|---:|---:|---:|---:|
-| Start of block | Spilling now / spilled in last 24 h | 95% | 77% | 0.23 | 5,512 | 1,315 |
-| Start of block | Rain forecast model | 79% | 57% | 0.39 | 2,393 | 1,315 |
-| Start of block | Either of the two | 96% | 79% | 0.21 | 5,955 | 1,315 |
-| Start of block | Rain model with perfect rain forecast | 77% | 54% | 0.40 | 2,221 | 1,315 |
-| 1 day before | Spilling now / spilled in last 24 h | 81% | 76% | 0.23 | 4,380 | 1,305 |
-| 1 day before | Rain forecast model | 89% | 68% | 0.30 | 3,686 | 1,305 |
-| 1 day before | Either of the two | 92% | 79% | 0.21 | 5,664 | 1,305 |
-| 1 day before | Rain model with perfect rain forecast | 90% | 72% | 0.27 | 4,256 | 1,305 |
-| 2 days before | Spilling now / spilled in last 24 h | 80% | 82% | 0.18 | 5,638 | 1,300 |
-| 2 days before | Rain forecast model | 88% | 63% | 0.35 | 3,043 | 1,300 |
-| 2 days before | Either of the two | 92% | 82% | 0.17 | 6,762 | 1,300 |
-| 2 days before | Rain model with perfect rain forecast | 93% | 80% | 0.20 | 5,911 | 1,300 |
+| Start of block | Spilling now / spilled in last 24 h | 76% | 68% | 0.29 | 8,825 | 3,718 |
+| Start of block | Rain forecast model | 51% | 60% | 0.29 | 4,759 | 3,718 |
+| Start of block | Either of the two | 77% | 72% | 0.26 | 10,266 | 3,718 |
+| Start of block | Rain model with perfect rain forecast | 51% | 58% | 0.30 | 4,487 | 3,718 |
+| 1 day before | Spilling now / spilled in last 24 h | 80% | 87% | 0.13 | 5,411 | 884 |
+| 1 day before | Rain forecast model | 66% | 55% | 0.36 | 1,301 | 884 |
+| 1 day before | Either of the two | 80% | 87% | 0.13 | 5,429 | 884 |
+| 1 day before | Rain model with perfect rain forecast | 59% | 41% | 0.42 | 883 | 884 |
+| 2 days before | Spilling now / spilled in last 24 h | 73% | 85% | 0.14 | 4,294 | 877 |
+| 2 days before | Rain forecast model | 70% | 67% | 0.29 | 1,883 | 877 |
+| 2 days before | Either of the two | 78% | 85% | 0.14 | 4,504 | 877 |
+| 2 days before | Rain model with perfect rain forecast | 69% | 60% | 0.34 | 1,536 | 877 |
 
-- Same-day: trained on 2026-12-19, 2026-12-20, 2026-12-21; tested on 2026-12-22 (55,193 overflow-blocks).
-- 24 h ahead: trained on 2026-12-20, 2026-12-21; tested on 2026-12-22 (54,889 overflow-blocks).
-- 48 h ahead: trained on 2026-12-21; tested on 2026-12-22 (54,707 overflow-blocks).
-- Left out: 47 overflows: long spill (likely stuck sensor); 23 overflows: spill end lost; 114 overflows: pulsing (many very short spills). Scotland is left out until it has a few clean days after its feed outage.
+- Same-day: England: trained on 2026-12-19, 2026-12-20, 2026-12-21, tested on 2026-12-22, 2026-12-23; Scotland: trained on 2026-12-22, tested on 2026-12-23 (118,133 overflow-blocks tested).
+- 24 h ahead: England: trained on 2026-12-20, 2026-12-21, 2026-12-22, tested on 2026-12-23 (54,889 overflow-blocks tested).
+  Scotland not scored at this lead yet (too few clean days).
+- 48 h ahead: England: trained on 2026-12-21, 2026-12-22, tested on 2026-12-23 (54,593 overflow-blocks tested).
+  Scotland not scored at this lead yet (too few clean days).
+- Left out: 75 overflows: long spill (likely stuck sensor); 28 overflows: spill end lost; 149 overflows: pulsing (many very short spills). Scottish overflows count only from 21 Dec 00:24 UTC (after its feed outage), and only for calls made at least 24 h after that.
 - *Hit rate*: share of blocks with a spill that had an alert. *False alarms*: share of alerts with no spill. *CSI* = hits ÷ (hits + misses + false alarms): one number that punishes both.
 - Rain is Open-Meteo's model rain (best estimate per hour, plus what was forecast 1, 2 and 3 days earlier) on a ~10 km grid, not rain gauges.
-- Rain history saved: 07 Dec to 22 Dec (16 days).
+- Rain history saved: 07 Dec to 23 Dec (17 days).
 
 **Read with care:** with only a couple of days of logging, these numbers mostly show the tooling works. Same-day calls flatter "spilling now" alerts, because a spill already going at the start of a block usually carries on into it; the real test is 1–2 days ahead, which needs more data.
 
-### Split by kind of overflow and by company (calls made 1 day ahead)
+### Split by nation, kind of overflow and company (calls made 1 day ahead)
 
 The same held-out test as above, split up. *Kind of water* is a rough guess from the name the company gives the receiving water ("North Sea", "River Tyne Estuary", "Bridgewater Canal"; South West Water and Wessex Water also tag names (C) coastal, (E) estuarine, (S) stream). Anything else named is counted as a river. Sea and estuary overflows matter most for swimmers and surfers on the coast. "Better" means a CSI difference of at least 0.03; groups with fewer than 30 spill blocks are not judged.
 
+| Nation | Overflow-blocks tested | Blocks with a spill | Spilling now: CSI | Rain model: CSI | Which is better |
+|---|---:|---:|---:|---:|---|
+| England | 54,889 | 884 | 0.13 | 0.36 (66% caught, 55% false) | rain model better |
+
+Scotland has only enough clean days to score calls made same day so far:
+
+| Nation | Overflow-blocks tested | Blocks with a spill | Spilling now: CSI | Rain model: CSI | Which is better |
+|---|---:|---:|---:|---:|---|
+| Scotland | 7,822 | 1,576 | 0.42 | 0.21 (22% caught, 18% false) | spilling-now better |
+
 | Kind of water | Overflow-blocks tested | Blocks with a spill | Spilling now: CSI | Rain model: CSI | Which is better |
 |---|---:|---:|---:|---:|---|
-| sea | 1,966 | 48 | 0.16 | 0.22 (83% caught, 77% false) | rain model better |
-| estuary | 3,832 | 122 | 0.22 | 0.27 (89% caught, 72% false) | rain model better |
-| river | 48,128 | 1,111 | 0.23 | 0.31 (89% caught, 68% false) | rain model better |
-| lake or canal | 951 | 24 | 0.31 | 0.37 (92% caught, 61% false) | too few spills to judge |
+| sea | 1,969 | 32 | 0.10 | 0.21 (44% caught, 71% false) | rain model better |
+| estuary | 3,830 | 82 | 0.14 | 0.39 (62% caught, 48% false) | rain model better |
+| river | 48,124 | 758 | 0.13 | 0.36 (67% caught, 55% false) | rain model better |
+| lake or canal | 954 | 12 | 0.14 | 0.52 (92% caught, 45% false) | too few spills to judge |
 
 | Water company | Overflow-blocks tested | Blocks with a spill | Spilling now: CSI | Rain model: CSI | Which is better |
 |---|---:|---:|---:|---:|---|
-| Anglian Water | 5,327 | 63 | 0.08 | 0.14 (56% caught, 84% false) | rain model better |
-| Northumbrian Water | 5,968 | 12 | 0.01 | 0.02 (58% caught, 98% false) | too few spills to judge |
-| Severn Trent Water | 9,570 | 70 | 0.14 | 0.28 (73% caught, 69% false) | rain model better |
-| South West Water | 5,124 | 553 | 0.46 | 0.57 (95% caught, 42% false) | rain model better |
-| Southern Water | 3,944 | 193 | 0.19 | 0.27 (96% caught, 73% false) | rain model better |
-| Thames Water | 2,284 | 81 | 0.27 | 0.34 (89% caught, 65% false) | rain model better |
-| United Utilities | 8,680 | 196 | 0.12 | 0.21 (85% caught, 78% false) | rain model better |
-| Wessex Water | 5,536 | 112 | 0.30 | 0.40 (94% caught, 59% false) | rain model better |
-| Yorkshire Water | 8,456 | 25 | 0.07 | 0.19 (56% caught, 77% false) | too few spills to judge |
+| Anglian Water | 5,375 | 34 | 0.06 | 0.17 (38% caught, 76% false) | rain model better |
+| Northumbrian Water | 5,945 | 106 | 0.06 | 0.01 (1% caught, 0% false) | spilling-now better |
+| Severn Trent Water | 9,584 | 25 | 0.04 | 0.50 (92% caught, 48% false) | too few spills to judge |
+| South West Water | 5,086 | 369 | 0.31 | 0.56 (88% caught, 39% false) | rain model better |
+| Southern Water | 3,945 | 76 | 0.14 | 0.26 (95% caught, 74% false) | rain model better |
+| Thames Water | 2,286 | 27 | 0.13 | 0.19 (67% caught, 80% false) | too few spills to judge |
+| United Utilities | 8,695 | 143 | 0.07 | 0.28 (48% caught, 59% false) | rain model better |
+| Wessex Water | 5,517 | 71 | 0.20 | 0.44 (84% caught, 52% false) | rain model better |
+| Yorkshire Water | 8,456 | 33 | 0.04 | 0.04 (6% caught, 88% false) | about level |
 
 _With so few test days, one wet day at one company can swing these numbers. Treat them as a first sketch of where forecasts might help most._
 
 ## Next steps
 
 1. Keep collecting: the rain history updates daily (GitHub "Rain history" workflow), the overflow log hourly. Re-run this report each session.
-2. As days accumulate: add Scotland (clean since 21 Dec), try per-overflow rain thresholds, and watch whether the split by kind of water and company holds up over more days.
+2. As days accumulate: try per-overflow rain thresholds, and watch whether the split by nation, kind of water and company holds up over more days.
 3. Mid-January 2027 (4 weeks of data): the go/no-go summary for Will.

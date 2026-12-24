@@ -34,7 +34,12 @@ Scores (held-out days): hit rate = share of spilling blocks that had an alert;
 false alarm share = share of alerts with no spill; CSI = hits / (hits +
 misses + false alarms), one number that punishes both.
 
-Left out: Scotland (feed frozen 18-21 Dec 2026; add once clean days exist), overflows with a spill
+Scotland: Scottish Water's published data was frozen 18-21 Dec 2026, so its
+overflows count only from CLEAN_FROM, and only for calls issued at least 24 h
+after that (so "spilled in the last 24 h" is based on clean data). Results are
+also split by nation, so England stays comparable with earlier runs.
+
+Left out: overflows with a spill
 flagged "long" (likely stuck sensors) or whose spill end was lost, "pulsing"
 overflows (many very short spills: pump cycles or sensor quirks), blocks
 when the monitor was offline, and rows with missing rain.
@@ -63,7 +68,9 @@ RECENT_H = 24            # persistence: spilled within this long before issue
 TEST_SHARE = 0.3         # last ~30% of days held out
 PULSE_MIN_SPILLS = 8     # "pulsing": at least this many spills ...
 PULSE_MAX_MEDIAN_H = 0.25  # ... with a median length under 15 minutes
-EXCLUDE_COMPANIES = {"Scottish Water"}
+EXCLUDE_COMPANIES = set()
+# Companies whose data is only trustworthy from a given time (feed outages).
+CLEAN_FROM = {"Scottish Water": dt.datetime(2026, 12, 21, 0, 24, tzinfo=dt.timezone.utc)}
 GROUP_FIELDS = ["lead_h", "group_by", "group", "method", "rows", "spill_blocks", "alerts", "hits",
                 "misses", "false_alarms", "hit_rate", "false_alarm_share", "csi"]
 GROUP_METHODS = ("persistence", "rain model")
@@ -102,6 +109,10 @@ def water_kind(name):
     return "river"
 
 
+def nation_of(company):
+    return "Scotland" if company == "Scottish Water" else "England"
+
+
 def t(s):
     return dt.datetime.fromisoformat(s) if s else None
 
@@ -131,6 +142,9 @@ def overflow_histories(spills, offline, last_run):
         o["lat"], o["lon"] = s["lat"], s["lon"]
         o["water"] = s.get("water", "") or o["water"]
         start = t(s["start"])
+        clean = CLEAN_FROM.get(s["company"])
+        if clean and s["status"] != "ongoing" and s["end"] and t(s["end"]) < clean:
+            continue          # ended before the company's data was clean: ignore
         if s["flag"] == "long":
             excluded[key] = "long spill (likely stuck sensor)"
         if s["status"] == "ongoing":
@@ -212,6 +226,8 @@ def build_rows(overflows, rains, t0, first_run, last_run, lead):
     rows = []
     for key, o in overflows.items():
         kind = water_kind(o.get("water"))
+        clean = CLEAN_FROM.get(key[0])
+        earliest = clean + RECENT_H * H if clean else None
         obs = rains["obs"].get(o["cell"], nan_cell)
         if obs is None:
             continue
@@ -219,6 +235,8 @@ def build_rows(overflows, rains, t0, first_run, last_run, lead):
         for S in blocks:
             E = S + BLOCK_H * H
             T = S - lead * H
+            if earliest and T < earliest:
+                continue
             if overlaps(o["offline"], T, E):
                 continue
             iT, iE = int((T - t0) / H), int((E - t0) / H)
@@ -231,7 +249,7 @@ def build_rows(overflows, rains, t0, first_run, last_run, lead):
                 continue
             label = overlaps(o["spills"], S, E)
             persist = any(s <= T < e or (e <= T and (T - e) <= RECENT_H * H) for s, e in o["spills"])
-            rows.append({"key": key, "kind": kind, "block": S, "y": int(label), "persist": int(persist),
+            rows.append({"key": key, "kind": kind, "nation": nation_of(key[0]), "block": S, "y": int(label), "persist": int(persist),
                          "before": float(before.sum()), "ahead": float(ahead.sum()),
                          "actual": float(actual.sum())})
     return rows
@@ -305,8 +323,9 @@ def spill_rates(rows):
 
 def group_scores(test, alerts):
     """{(group_by, group): {method: scores}} on the test rows, for each kind of
-    water and each company. `alerts` is {method: bool array over test}."""
-    keys = {"kind": [r.get("kind", "unknown") for r in test],
+    water, each nation and each company. `alerts` is {method: bool array over test}."""
+    keys = {"nation": [r.get("nation") or nation_of(r["key"][0]) for r in test],
+            "kind": [r.get("kind", "unknown") for r in test],
             "company": [r["key"][0] for r in test]}
     y = np.array([r["y"] for r in test], bool)
     out = {}
@@ -318,9 +337,35 @@ def group_scores(test, alerts):
     return out
 
 
+def split_days(rows, min_days=2):
+    """Hold out the last ~30% of days *within each nation*, so a nation whose
+    clean data starts later (Scotland) still has training days. Nations with
+    fewer than `min_days` days are dropped for now. Returns (rows kept,
+    test set of (nation, date), {nation: {"days": [...], "test_days": [...]}})."""
+    days = defaultdict(set)
+    for r in rows:
+        days[r.get("nation", "England")].add(r["block"].date())
+    test, info = set(), {}
+    for nation, ds in sorted(days.items()):
+        ds = sorted(ds)
+        if len(ds) < min_days:
+            continue
+        n_test = max(1, round(len(ds) * TEST_SHARE))
+        test.update((nation, d) for d in ds[-n_test:])
+        info[nation] = {"days": [str(d) for d in ds], "test_days": [str(d) for d in ds[-n_test:]]}
+    kept = [r for r in rows if r.get("nation", "England") in info]
+    return kept, test, info
+
+
+def is_test(r, test_days):
+    """test_days holds dates, or (nation, date) pairs from split_days."""
+    d = r["block"].date()
+    return d in test_days or (r.get("nation", "England"), d) in test_days
+
+
 def evaluate(rows, test_days):
-    train = [r for r in rows if r["block"].date() not in test_days]
-    test = [r for r in rows if r["block"].date() in test_days]
+    train = [r for r in rows if not is_test(r, test_days)]
+    test = [r for r in rows if is_test(r, test_days)]
     if not train or not test or not any(r["y"] for r in train):
         return None
     rates = spill_rates(train)
@@ -354,7 +399,8 @@ def main():
         return 1
     offline = read(OUT / "offline.csv")
     cover = [c for c in read(OUT / "coverage.csv") if c["company"] not in EXCLUDE_COMPANIES]
-    first_run = max(t(c["first_run"]) for c in cover)
+    # Companies with a CLEAN_FROM start later; they don't hold back the rest.
+    first_run = max(t(c["first_run"]) for c in cover if c["company"] not in CLEAN_FROM)
     last_run = min(t(c["last_run"]) for c in cover)
     state = read(HERE.parent / "data" / "state.csv")
 
@@ -372,20 +418,19 @@ def main():
     out_rows, group_rows = [], []
     for lead in LEADS:
         rows = build_rows(overflows, rains, t0, first_run, last_run, lead)
-        days = sorted({r["block"].date() for r in rows})
-        if len(days) < 2:
-            print(f"lead {lead} h: not enough days yet ({len(days)})")
+        rows, test_days, nations = split_days(rows)
+        if "England" not in nations:
+            print(f"lead {lead} h: not enough days yet")
             continue
-        n_test = max(1, round(len(days) * TEST_SHARE))
-        test_days = set(days[-n_test:])
         ev = evaluate(rows, test_days)
         if not ev:
             print(f"lead {lead} h: not enough spills to fit")
             continue
-        ev["days"] = [str(d) for d in days]
-        ev["test_days"] = [str(d) for d in sorted(test_days)]
-        print(f"lead {lead} h: {len(rows):,} rows over {len(days)} days "
-              f"(test: {', '.join(ev['test_days'])})")
+        ev["days"] = nations["England"]["days"]
+        ev["test_days"] = nations["England"]["test_days"]
+        ev["nations"] = nations
+        print(f"lead {lead} h: {len(rows):,} rows; " + "; ".join(
+            f"{n} {len(i['days'])} days (test: {', '.join(i['test_days'])})" for n, i in nations.items()))
         for method, s in ev["results"]:
             print(f"  {method:13} hit {s['hit_rate']!s:>6}  false alarms {s['false_alarm_share']!s:>6}  "
                   f"CSI {s['csi']!s:>6}  alerts {s['alerts']:,}  spill blocks {s['spill_blocks']:,}")

@@ -91,9 +91,10 @@ def main():
              "spill. They're flagged and will be left out of model training.")
     L.append("- Logging gaps: the GitHub schedule started late on 19 Dec, so there are a few multi-hour gaps "
              "on the first day. A spill is only missed if two whole spills happen inside one gap.")
-    L.append("- **Scotland is excluded for now.** Scottish Water's published data was frozen from 18 Dec "
+    L.append("- **Scotland is not in this table.** Scottish Water's published data was frozen from 18 Dec "
              "22:25 UTC until about midnight on 20/21 Dec 2026 (the logger recorded it as *unknown* "
-             "meanwhile). It has updated normally since and will be added once it has a few clean days.")
+             "meanwhile). It has updated normally since; the forecast test below uses Scottish data from "
+             "21 Dec 00:24 UTC on.")
     L.append("")
 
     # Sussex
@@ -147,8 +148,8 @@ def main():
     L.append("")
     L.append("1. Keep collecting: the rain history updates daily (GitHub \"Rain history\" workflow), the "
              "overflow log hourly. Re-run this report each session.")
-    L.append("2. As days accumulate: add Scotland (clean since 21 Dec), try per-overflow rain thresholds, "
-             "and watch whether the split by kind of water and company holds up over more days.")
+    L.append("2. As days accumulate: try per-overflow rain thresholds, and watch whether the split by "
+             "nation, kind of water and company holds up over more days.")
     L.append("3. Mid-January 2027 (4 weeks of data): the go/no-go summary for Will.")
     L.append("")
     (HERE / "REPORT.md").write_text("\n".join(L), encoding="utf-8")
@@ -244,7 +245,7 @@ def group_section(path=OUT / "model_groups.csv"):
     when = "same day" if lead == 0 else f"{lead // 24} day{'s' if lead > 24 else ''} ahead"
     head = ["| {} | Overflow-blocks tested | Blocks with a spill | Spilling now: CSI | Rain model: CSI | Which is better |",
             "|---|---:|---:|---:|---:|---|"]
-    L = [f"### Split by kind of overflow and by company (calls made {when})", ""]
+    L = [f"### Split by nation, kind of overflow and company (calls made {when})", ""]
     L.append("The same held-out test as above, split up. *Kind of water* is a rough guess from the name the "
              "company gives the receiving water (\"North Sea\", \"River Tyne Estuary\", \"Bridgewater Canal\"; "
              "South West Water and Wessex Water also tag names (C) coastal, (E) estuarine, (S) stream). "
@@ -252,6 +253,25 @@ def group_section(path=OUT / "model_groups.csv"):
              "and surfers on the coast. \"Better\" means a CSI difference of at least 0.03; groups with fewer "
              f"than {MIN_SPILL_BLOCKS} spill blocks are not judged.")
     L.append("")
+    nation_rows = group_table(groups, lead, "nation")
+    if nation_rows:
+        L.append(head[0].format("Nation"))
+        L.append(head[1])
+        L.extend(nation_rows)
+        L.append("")
+    for ld in leads:
+        if ld != lead and any(r["group_by"] == "nation" and r["group"] == "Scotland" and int(r["lead_h"]) == ld
+                              for r in groups) and not any(
+                r["group_by"] == "nation" and r["group"] == "Scotland" and int(r["lead_h"]) == lead for r in groups):
+            sc = group_table([r for r in groups if r["group"] == "Scotland"], ld, "nation")
+            w2 = "same day" if ld == 0 else f"{ld // 24} day{'s' if ld > 24 else ''} ahead"
+            L.append(f"Scotland has only enough clean days to score calls made {w2} so far:")
+            L.append("")
+            L.append(head[0].format("Nation"))
+            L.append(head[1])
+            L.extend(sc)
+            L.append("")
+            break
     L.append(head[0].format("Kind of water"))
     L.append(head[1])
     L.extend(group_table(groups, lead, "kind", KIND_ORDER))
@@ -298,7 +318,7 @@ def model_section():
     summ = json.loads(sum_path.read_text())
     if not results:
         return L + ["_Not enough data yet to fit and test the model._", ""]
-    L.append("For every England overflow and every 6-hour block of the day: will it spill at some point in "
+    L.append("For every England and Scotland overflow and every 6-hour block of the day: will it spill at some point in "
              "that block? Each method makes its call before the block starts, using only what would have "
              "been known then (rain already fallen, and the rain *forecast* at that time). It is trained on "
              "the earlier days and scored on the later ones it has never seen.")
@@ -317,16 +337,21 @@ def model_section():
                  f"{int(r['spill_blocks']):,} |")
     L.append("")
     for lead, info in summ["leads"].items():
-        L.append(f"- {'Same-day' if lead == '0' else lead + ' h ahead'}: trained on "
-                 f"{', '.join(d for d in info['days'] if d not in info['test_days'])}; tested on "
-                 f"{', '.join(info['test_days'])} ({info['test_rows']:,} overflow-blocks).")
+        nations = info.get("nations") or {"England": {"days": info["days"], "test_days": info["test_days"]}}
+        parts = [f"{n}: trained on {', '.join(d for d in i['days'] if d not in i['test_days'])}, tested on "
+                 f"{', '.join(i['test_days'])}" for n, i in nations.items()]
+        L.append(f"- {'Same-day' if lead == '0' else lead + ' h ahead'}: " + "; ".join(parts)
+                 + f" ({info['test_rows']:,} overflow-blocks tested).")
+        if "Scotland" not in nations:
+            L.append(f"  Scotland not scored at this lead yet (too few clean days).")
     missing = [f"{l // 24} day{'s' if l > 24 else ''} ahead" for l in (24, 48) if str(l) not in summ["leads"]]
     if missing:
         L.append(f"- Not scored yet ({' and '.join(missing)}): needs more logged days.")
     ex = summ.get("excluded", {})
     if ex:
         L.append("- Left out: " + "; ".join(f"{n} overflows: {why}" for why, n in ex.items())
-                 + ". Scotland is left out until it has a few clean days after its feed outage.")
+                 + ". Scottish overflows count only from 21 Dec 00:24 UTC (after its feed outage), and "
+                 "only for calls made at least 24 h after that.")
     L.append("- *Hit rate*: share of blocks with a spill that had an alert. *False alarms*: share of alerts "
              "with no spill. *CSI* = hits ÷ (hits + misses + false alarms): one number that punishes both.")
     L.append("- Rain is Open-Meteo's model rain (best estimate per hour, plus what was forecast 1, 2 and 3 "

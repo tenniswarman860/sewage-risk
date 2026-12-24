@@ -76,6 +76,34 @@ class Model(unittest.TestCase):
         self.assertEqual(g[("kind", "estuary")]["persistence"]["spill_blocks"], 1)
         self.assertEqual(g[("kind", "sea")]["persistence"]["spill_blocks"], 0)
         self.assertEqual(g[("company", "Co")]["persistence"]["rows"], 3)
+        self.assertEqual(g[("nation", "England")]["persistence"]["rows"], 6)
+
+    def test_clean_from_skips_early_calls(self):
+        self.ofl[("Scottish Water", "S")] = {"cell": "c", "spills": [], "offline": []}
+        old = dict(self.m.CLEAN_FROM)
+        try:
+            self.m.CLEAN_FROM["Scottish Water"] = dt.datetime(2026, 12, 16, 12, tzinfo=UTC)
+            rows = [r for r in self.rows(0) if r["key"][0] == "Scottish Water"]
+            # clean from 16 Dec 12:00 -> calls only from 17 Dec 12:00
+            self.assertEqual([r["block"].hour for r in rows], [12, 18])
+            self.assertEqual({r["nation"] for r in rows}, {"Scotland"})
+        finally:
+            self.m.CLEAN_FROM.clear()
+            self.m.CLEAN_FROM.update(old)
+
+    def test_split_days_per_nation(self):
+        d = lambda day: dt.datetime(2026, 12, day, 6, tzinfo=UTC)
+        rows = ([{"nation": "England", "block": d(k)} for k in (17, 18, 19, 20)]
+                + [{"nation": "Scotland", "block": d(k)} for k in (19, 20)]
+                + [{"nation": "Wales", "block": d(20)}])
+        kept, test, info = self.m.split_days(rows)
+        self.assertNotIn("Wales", info)                       # one day only: dropped
+        self.assertEqual(len(kept), 6)
+        self.assertEqual(info["England"]["test_days"], ["2026-12-20"])
+        self.assertEqual(info["Scotland"]["test_days"], ["2026-12-20"])
+        self.assertFalse(self.m.is_test({"nation": "Scotland", "block": d(19)}, test))
+        self.assertTrue(self.m.is_test({"nation": "England", "block": d(20)}, test))
+        self.assertFalse(self.m.is_test({"nation": "England", "block": d(19)}, test))
 
 
 class WaterKind(unittest.TestCase):
