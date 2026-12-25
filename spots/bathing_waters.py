@@ -67,12 +67,15 @@ SOURCE_NAME = {
 # (sea lochs, Belfast Lough, Lake on the Isle of Wight), so they only count
 # without a coastal word. Big freshwater lochs/loughs are listed by name.
 STRONG_INLAND = re.compile(
-    r"\b(river|reservoir|llyn|mere|water ?park|lido|quarry|canal|mill stream|tarn|pond|weir)\b", re.I)
-WEAK_INLAND = re.compile(r"\b(lakes?|loch|broads?)\b", re.I)
+    r"\b(river|reservoir|llyn|mere|water ?park|quarry|canal|mill stream|tarn|pond)\b", re.I)
+WEAK_INLAND = re.compile(
+    r"\b(lakes?|loch|broads|wharfe|swale|thames|avon|waveney|fowey|ouse|wye|severn|teme|"
+    r"wear|tees|cam|dove|derwent|ribble|lune|eden|usk|taff|tywi|teifi|dee)\b", re.I)
 FRESHWATER_LOCHS = re.compile(
     r"\b(loch (lomond|morlich|ness|tay|earn|insh|venachar|katrine|awe)|lochore|lough (neagh|erne)|"
     r"windermere|ullswater|coniston|derwentwater|buttermere|grasmere|bassenthwaite)\b", re.I)
-COASTAL_HINTS = re.compile(r"\b(beach|bay|sands?|strand|harbour|links|point|head)\b", re.I)
+COASTAL_HINTS = re.compile(
+    r"\b(beach|bay|sands?|strand|harbour|links|point|head|marine|estuary|shore|foreshore|haven)\b", re.I)
 
 
 def get_json(url, params=None, tries=4):
@@ -186,6 +189,8 @@ def water_type(name, data_hint=None):
         if any(w in h for w in ("inland", "river", "lake", "freshwater", "loch", "fresh")):
             return "inland", "data"
     name = name or ""
+    if re.search(r"\bestuary\b", name, re.I):
+        return "coastal", "name"          # estuaries count as coastal (transitional) waters
     if STRONG_INLAND.search(name) or FRESHWATER_LOCHS.search(name):
         return "inland", "name"
     if WEAK_INLAND.search(name) and not COASTAL_HINTS.search(name):
@@ -243,14 +248,19 @@ def parse_ea_arcgis(features):
     out = []
     for f in features:
         a = f.get("attributes") or {}
-        name = text(pick(a, "BW_NAME", "bathing_water_name", "NAME", "Name", "SITE_NAME", "LABEL"))
-        id_ = text(pick(a, "EUBWID", "EU_BW_ID", "BWID", "BW_ID", "eubwidNotation", "ID"))
-        c = esri_centroid(f.get("geometry"))
-        if not c and num(pick(a, "LONG", "LON", "LONGITUDE")) is not None:
-            c = num(pick(a, "LONG", "LON", "LONGITUDE")), num(pick(a, "LAT", "LATITUDE"))
+        country = text(pick(a, "country")).lower()
+        if country and "england" not in country:
+            continue
+        name = text(pick(a, "name", "BW_NAME", "bathing_water_name", "SITE_NAME", "LABEL"))
+        id_ = text(pick(a, "eubwid_notation", "EUBWID", "eubwidNotation", "BW_ID"))
+        c = None
+        lon, lat = num(pick(a, "sampling_point___long")), num(pick(a, "sampling_point___lat"))
+        if lon is not None and lat is not None:
+            c = lon, lat                       # the official sampling point
+        c = c or esri_centroid(f.get("geometry"))
         if c and name:
             r = row(id_ or name, name, "England", c[0], c[1],
-                    text(pick(a, "BW_TYPE", "TYPE", "WATER_TYPE", "WATERTYPE")))
+                    text(pick(a, "type", "BW_TYPE", "WATER_TYPE")))
             if r:
                 r["source"] = "Environment Agency (ArcGIS copy)"
                 out.append(r)

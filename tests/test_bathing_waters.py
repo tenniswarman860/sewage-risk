@@ -66,10 +66,18 @@ class Parsing(unittest.TestCase):
         def fetch(url, params=None):
             if "doc/bathing-water" in url:
                 raise RuntimeError("HTTP Error 429")
-            return {"features": [{"attributes": {"BW_NAME": "Bognor Regis", "EUBWID": "ukj1"},
-                                  "geometry": {"x": -0.676, "y": 50.781}}]}
+            # real field names from the EA ArcGIS copy (inspect run, 25 Dec 2026)
+            return {"features": [
+                {"attributes": {"name": "Bognor Regis East", "eubwid_notation": "ukj2200-14300",
+                                "country": "England", "type": None,
+                                "sampling_point___lat": 50.78234, "sampling_point___long": -0.6694},
+                 "geometry": {"x": 0, "y": 0}},
+                {"attributes": {"name": "Somewhere Welsh", "eubwid_notation": "ukl1", "country": "Wales",
+                                "sampling_point___lat": 51.6, "sampling_point___long": -4.0}}]}
         rows = bw.fetch_nation("England", fetch)
-        self.assertEqual(rows[0]["name"], "Bognor Regis")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["id"], rows[0]["lat"]), ("ukj2200-14300", "50.78234"))
+        self.assertEqual(rows[0]["name"], "Bognor Regis East")
         self.assertIn("ArcGIS", rows[0]["source"])
 
     def test_nrw(self):
@@ -109,6 +117,11 @@ class Parsing(unittest.TestCase):
         self.assertEqual(bw.water_type("Ullswater, Glenridding Beach")[0], "inland")
         self.assertEqual(bw.water_type("Helens Bay, Belfast Lough")[0], "coastal")
         self.assertEqual(bw.water_type("Lake Bay Beach")[0], "coastal")
+        for n in ["Porlock Weir", "Broad Haven (Central)", "Marine Lake, Rhyl", "Avon Beach",
+                  "River Deben Estuary, Waldringfield", "Peterhead (Lido)"]:
+            self.assertEqual(bw.water_type(n)[0], "coastal", n)
+        for n in ["Wharfe at Cromwheel, Ilkley", "Hay On Wye", "Frensham Great Pond", "Loch Morlich"]:
+            self.assertEqual(bw.water_type(n)[0], "inland", n)
         self.assertEqual(bw.water_type("x", "Inland bathing water"), ("inland", "data"))
 
 
