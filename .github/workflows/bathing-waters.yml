@@ -1,0 +1,48 @@
+name: Bathing waters
+
+# Manual only. Rebuilds spots/bathing_waters.csv (every designated UK bathing
+# water) from the EA, NRW, SEPA and DAERA open data (spots/bathing_waters.py).
+# The list changes about once a year (new designations each spring).
+# inspect=true prints raw sample records from each source and commits nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      inspect:
+        description: "Print raw sample records only (true/false)"
+        default: "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bathing-waters
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inspect sources
+        if: ${{ github.event.inputs.inspect == 'true' }}
+        run: python -u spots/bathing_waters.py --inspect
+      - name: Build list
+        if: ${{ github.event.inputs.inspect != 'true' }}
+        run: python -u spots/bathing_waters.py
+      - name: Commit
+        if: ${{ github.event.inputs.inspect != 'true' }}
+        run: |
+          git config user.name "bathing-waters"
+          git config user.email "bathing-waters@users.noreply.github.com"
+          git add spots/bathing_waters.csv
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git commit -q -m "Bathing waters list $(date -u +'%Y-%m-%d')"
+          for try in 1 2 3 4 5; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep 30
+          done
+          echo "Push failed" && exit 1
