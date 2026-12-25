@@ -1,0 +1,661 @@
+id,name,nation,lat,lon,type,type_from,source
+Ainsdale,Ainsdale,England,53.60794,-3.06397,coastal,name,Environment Agency (ArcGIS copy)
+Allonby,Allonby,England,54.76803,-3.43461,coastal,name,Environment Agency (ArcGIS copy)
+Amble Links,Amble Links,England,55.32565,-1.55240,coastal,name,Environment Agency (ArcGIS copy)
+Anderby,Anderby,England,53.25980,0.32552,coastal,name,Environment Agency (ArcGIS copy)
+Anstey's Cove (Torquay),Anstey's Cove (Torquay),England,50.47182,-3.50109,coastal,name,Environment Agency (ArcGIS copy)
+Babbacombe,Babbacombe,England,50.47906,-3.50941,coastal,name,Environment Agency (ArcGIS copy)
+Bamburgh Castle,Bamburgh Castle,England,55.61095,-1.70790,coastal,name,Environment Agency (ArcGIS copy)
+Bantham,Bantham,England,50.27895,-3.87881,coastal,name,Environment Agency (ArcGIS copy)
+Beachlands Central,Beachlands Central,England,50.78357,-0.98925,coastal,name,Environment Agency (ArcGIS copy)
+Beachlands West,Beachlands West,England,50.78359,-1.00131,coastal,name,Environment Agency (ArcGIS copy)
+Beacon Cove,Beacon Cove,England,50.45747,-3.52352,coastal,name,Environment Agency (ArcGIS copy)
+Beadnell,Beadnell,England,55.54875,-1.63229,coastal,name,Environment Agency (ArcGIS copy)
+Beer,Beer,England,50.69653,-3.08989,coastal,name,Environment Agency (ArcGIS copy)
+Bembridge,Bembridge,England,50.68620,-1.06967,coastal,name,Environment Agency (ArcGIS copy)
+Berrow North of Unity Farm,Berrow North of Unity Farm,England,51.28173,-3.01775,coastal,name,Environment Agency (ArcGIS copy)
+Bexhill,Bexhill,England,50.83652,0.47037,coastal,name,Environment Agency (ArcGIS copy)
+Bigbury-on-Sea North,Bigbury-on-Sea North,England,50.28315,-3.89695,coastal,name,Environment Agency (ArcGIS copy)
+Bigbury-on-Sea South,Bigbury-on-Sea South,England,50.28166,-3.89506,coastal,name,Environment Agency (ArcGIS copy)
+Birling Gap,Birling Gap,England,50.74258,0.20071,coastal,name,Environment Agency (ArcGIS copy)
+Bispham,Bispham,England,53.84891,-3.05487,coastal,name,Environment Agency (ArcGIS copy)
+Blackpool Central,Blackpool Central,England,53.80266,-3.05620,coastal,name,Environment Agency (ArcGIS copy)
+Blackpool North,Blackpool North,England,53.81613,-3.05657,coastal,name,Environment Agency (ArcGIS copy)
+Blackpool Sands,Blackpool Sands,England,50.31942,-3.60971,coastal,name,Environment Agency (ArcGIS copy)
+Blackpool South,Blackpool South,England,53.79064,-3.05909,coastal,name,Environment Agency (ArcGIS copy)
+Blue Anchor West,Blue Anchor West,England,51.18241,-3.40120,coastal,name,Environment Agency (ArcGIS copy)
+Blyth South Beach,Blyth South Beach,England,55.10887,-1.49682,coastal,name,Environment Agency (ArcGIS copy)
+Bognor Regis (Aldwick),Bognor Regis (Aldwick),England,50.77924,-0.69133,coastal,name,Environment Agency (ArcGIS copy)
+Bognor Regis East,Bognor Regis East,England,50.78234,-0.66940,coastal,name,Environment Agency (ArcGIS copy)
+Booby's Bay,Booby's Bay,England,50.53904,-5.02586,coastal,name,Environment Agency (ArcGIS copy)
+"Botany Bay, Broadstairs","Botany Bay, Broadstairs",England,51.38944,1.43529,coastal,name,Environment Agency (ArcGIS copy)
+Bournemouth Alum Chine,Bournemouth Alum Chine,England,50.71111,-1.89540,coastal,name,Environment Agency (ArcGIS copy)
+Bournemouth Boscombe Pier,Bournemouth Boscombe Pier,England,50.71945,-1.84402,coastal,name,Environment Agency (ArcGIS copy)
+Bournemouth Durley Chine,Bournemouth Durley Chine,England,50.71305,-1.88874,coastal,name,Environment Agency (ArcGIS copy)
+Bournemouth Fisherman`s Walk,Bournemouth Fisherman`s Walk,England,50.72070,-1.81686,coastal,name,Environment Agency (ArcGIS copy)
+Bournemouth Hengistbury West,Bournemouth Hengistbury West,England,50.71683,-1.77108,coastal,name,Environment Agency (ArcGIS copy)
+Bournemouth Manor Steps,Bournemouth Manor Steps,England,50.72025,-1.83227,coastal,name,Environment Agency (ArcGIS copy)
+Bournemouth Pier,Bournemouth Pier,England,50.71547,-1.87586,coastal,name,Environment Agency (ArcGIS copy)
+Bournemouth Southbourne,Bournemouth Southbourne,England,50.71897,-1.79171,coastal,name,Environment Agency (ArcGIS copy)
+Bovisand,Bovisand,England,50.33553,-4.11952,coastal,name,Environment Agency (ArcGIS copy)
+Bowleaze Cove,Bowleaze Cove,England,50.63619,-2.42224,coastal,name,Environment Agency (ArcGIS copy)
+Bracklesham Bay,Bracklesham Bay,England,50.76099,-0.86054,coastal,name,Environment Agency (ArcGIS copy)
+Breakwater Beach (Shoalstone),Breakwater Beach (Shoalstone),England,50.40006,-3.50451,coastal,name,Environment Agency (ArcGIS copy)
+Brean,Brean,England,51.32123,-3.01165,coastal,name,Environment Agency (ArcGIS copy)
+Bridlington North Beach,Bridlington North Beach,England,54.08677,-0.18269,coastal,name,Environment Agency (ArcGIS copy)
+Bridlington South Beach,Bridlington South Beach,England,54.07723,-0.19876,coastal,name,Environment Agency (ArcGIS copy)
+Brightlingsea,Brightlingsea,England,51.80571,1.01054,coastal,name,Environment Agency (ArcGIS copy)
+Brighton Central,Brighton Central,England,50.82026,-0.14584,coastal,name,Environment Agency (ArcGIS copy)
+Brighton Kemptown,Brighton Kemptown,England,50.81595,-0.12212,coastal,name,Environment Agency (ArcGIS copy)
+Broadsands,Broadsands,England,50.40600,-3.55435,coastal,name,Environment Agency (ArcGIS copy)
+"Broadstairs, Stone Bay","Broadstairs, Stone Bay",England,51.36544,1.44532,coastal,name,Environment Agency (ArcGIS copy)
+"Broadstairs, Viking Bay","Broadstairs, Viking Bay",England,51.35773,1.44298,coastal,name,Environment Agency (ArcGIS copy)
+Budleigh Salterton,Budleigh Salterton,England,50.62932,-3.31825,coastal,name,Environment Agency (ArcGIS copy)
+Caister Point,Caister Point,England,52.64625,1.73744,coastal,name,Environment Agency (ArcGIS copy)
+Calshot,Calshot,England,50.80930,-1.31815,coastal,name,Environment Agency (ArcGIS copy)
+Camber,Camber,England,50.93320,0.79638,coastal,name,Environment Agency (ArcGIS copy)
+Carbis Bay,Carbis Bay,England,50.19874,-5.46498,coastal,name,Environment Agency (ArcGIS copy)
+Cawsand,Cawsand,England,50.33086,-4.20138,coastal,name,Environment Agency (ArcGIS copy)
+Cayton Bay,Cayton Bay,England,54.24479,-0.36295,coastal,name,Environment Agency (ArcGIS copy)
+Challaborough,Challaborough,England,50.28764,-3.89755,coastal,name,Environment Agency (ArcGIS copy)
+Chapel Porth,Chapel Porth,England,50.30041,-5.23488,coastal,name,Environment Agency (ArcGIS copy)
+Chapel St Leonards,Chapel St Leonards,England,53.22367,0.33997,coastal,name,Environment Agency (ArcGIS copy)
+Charlestown,Charlestown,England,50.33118,-4.75534,coastal,name,Environment Agency (ArcGIS copy)
+Charmouth West,Charmouth West,England,50.73354,-2.90456,coastal,name,Environment Agency (ArcGIS copy)
+Christchurch Avon Beach,Christchurch Avon Beach,England,50.72925,-1.73364,coastal,name,Environment Agency (ArcGIS copy)
+Christchurch Bay,Christchurch Bay,England,50.73432,-1.66269,coastal,name,Environment Agency (ArcGIS copy)
+Christchurch Friar`s Cliff,Christchurch Friar`s Cliff,England,50.73204,-1.72939,coastal,name,Environment Agency (ArcGIS copy)
+Christchurch Highcliffe Castle,Christchurch Highcliffe Castle,England,50.73563,-1.71444,coastal,name,Environment Agency (ArcGIS copy)
+Christchurch Mudeford Sandbank East,Christchurch Mudeford Sandbank East,England,50.71923,-1.74213,coastal,name,Environment Agency (ArcGIS copy)
+Church Cove,Church Cove,England,50.03857,-5.26792,coastal,name,Environment Agency (ArcGIS copy)
+Church Ope Cove,Church Ope Cove,England,50.53797,-2.42808,coastal,name,Environment Agency (ArcGIS copy)
+Clacton,Clacton,England,51.79310,1.17132,coastal,name,Environment Agency (ArcGIS copy)
+Clacton Beach Martello Tower,Clacton Beach Martello Tower,England,51.78000,1.14010,coastal,name,Environment Agency (ArcGIS copy)
+Cleethorpes,Cleethorpes,England,53.55685,-0.02223,coastal,name,Environment Agency (ArcGIS copy)
+Clevedon Beach,Clevedon Beach,England,51.44224,-2.86146,coastal,name,Environment Agency (ArcGIS copy)
+Cleveleys,Cleveleys,England,53.88132,-3.04808,coastal,name,Environment Agency (ArcGIS copy)
+Colwell Bay,Colwell Bay,England,50.68946,-1.53845,coastal,name,Environment Agency (ArcGIS copy)
+Colwick Country Park (West Lake),Colwick Country Park (West Lake),England,52.94516,-1.09815,inland,name,Environment Agency (ArcGIS copy)
+Combe Martin,Combe Martin,England,51.20732,-4.03818,coastal,name,Environment Agency (ArcGIS copy)
+"Combesgate Beach, Woolacombe","Combesgate Beach, Woolacombe",England,51.17825,-4.21246,coastal,name,Environment Agency (ArcGIS copy)
+Compton Bay,Compton Bay,England,50.65607,-1.46830,coastal,name,Environment Agency (ArcGIS copy)
+Constantine Bay,Constantine Bay,England,50.53324,-5.02269,coastal,name,Environment Agency (ArcGIS copy)
+Cotswold Country Park and Beach,Cotswold Country Park and Beach,England,51.66098,-1.96091,coastal,name,Environment Agency (ArcGIS copy)
+Coverack,Coverack,England,50.02436,-5.09716,coastal,name,Environment Agency (ArcGIS copy)
+Cowes,Cowes,England,50.76783,-1.30936,coastal,name,Environment Agency (ArcGIS copy)
+Crackington Haven,Crackington Haven,England,50.74192,-4.63380,coastal,name,Environment Agency (ArcGIS copy)
+Crantock,Crantock,England,50.40682,-5.11922,coastal,name,Environment Agency (ArcGIS copy)
+Crimdon,Crimdon,England,54.72808,-1.24873,coastal,name,Environment Agency (ArcGIS copy)
+Crinnis Beach,Crinnis Beach,England,50.33610,-4.73384,coastal,name,Environment Agency (ArcGIS copy)
+Cromer,Cromer,England,52.93254,1.30218,coastal,name,Environment Agency (ArcGIS copy)
+Crooklets,Crooklets,England,50.83580,-4.55401,coastal,name,Environment Agency (ArcGIS copy)
+Croyde Bay,Croyde Bay,England,51.13152,-4.23853,coastal,name,Environment Agency (ArcGIS copy)
+"Danes Dyke, Flamborough","Danes Dyke, Flamborough",England,54.10405,-0.14186,coastal,name,Environment Agency (ArcGIS copy)
+Dartmouth Castle and Sugary Cove,Dartmouth Castle and Sugary Cove,England,50.34206,-3.56550,coastal,name,Environment Agency (ArcGIS copy)
+Dawlish Coryton Cove,Dawlish Coryton Cove,England,50.57482,-3.46855,coastal,name,Environment Agency (ArcGIS copy)
+Dawlish Town,Dawlish Town,England,50.58086,-3.46369,coastal,name,Environment Agency (ArcGIS copy)
+Dawlish Warren,Dawlish Warren,England,50.59965,-3.43894,coastal,name,Environment Agency (ArcGIS copy)
+Daymer Bay,Daymer Bay,England,50.56133,-4.92648,coastal,name,Environment Agency (ArcGIS copy)
+Deal Castle,Deal Castle,England,51.22486,1.40493,coastal,name,Environment Agency (ArcGIS copy)
+Dovercourt,Dovercourt,England,51.92872,1.27370,coastal,name,Environment Agency (ArcGIS copy)
+Downderry,Downderry,England,50.36098,-4.37080,coastal,name,Environment Agency (ArcGIS copy)
+Druridge Bay North,Druridge Bay North,England,55.29111,-1.56853,coastal,name,Environment Agency (ArcGIS copy)
+Druridge Bay South,Druridge Bay South,England,55.24025,-1.54392,coastal,name,Environment Agency (ArcGIS copy)
+Dunster Beach,Dunster Beach,England,51.19241,-3.42659,coastal,name,Environment Agency (ArcGIS copy)
+Duporth,Duporth,England,50.32743,-4.76187,coastal,name,Environment Agency (ArcGIS copy)
+Durdle Door East,Durdle Door East,England,50.62199,-2.27414,coastal,name,Environment Agency (ArcGIS copy)
+Durdle Door West,Durdle Door West,England,50.62193,-2.27711,coastal,name,Environment Agency (ArcGIS copy)
+Dymchurch,Dymchurch,England,51.02461,0.99661,coastal,name,Environment Agency (ArcGIS copy)
+East Cowes,East Cowes,England,50.76477,-1.28329,coastal,name,Environment Agency (ArcGIS copy)
+East Looe,East Looe,England,50.35256,-4.45150,coastal,name,Environment Agency (ArcGIS copy)
+East Runton,East Runton,England,52.93708,1.27599,coastal,name,Environment Agency (ArcGIS copy)
+Eastbourne,Eastbourne,England,50.76095,0.28712,coastal,name,Environment Agency (ArcGIS copy)
+Eastney,Eastney,England,50.78462,-1.04512,coastal,name,Environment Agency (ArcGIS copy)
+Eastoke,Eastoke,England,50.78059,-0.96733,coastal,name,Environment Agency (ArcGIS copy)
+Exmouth,Exmouth,England,50.61108,-3.40169,coastal,name,Environment Agency (ArcGIS copy)
+Eypemouth,Eypemouth,England,50.71609,-2.78488,coastal,name,Environment Agency (ArcGIS copy)
+Felixstowe North,Felixstowe North,England,51.96034,1.35503,coastal,name,Environment Agency (ArcGIS copy)
+Felixstowe South,Felixstowe South,England,51.95433,1.34151,coastal,name,Environment Agency (ArcGIS copy)
+Felpham,Felpham,England,50.78629,-0.65254,coastal,name,Environment Agency (ArcGIS copy)
+Filey,Filey,England,54.20825,-0.28423,coastal,name,Environment Agency (ArcGIS copy)
+Fistral North,Fistral North,England,50.41772,-5.09854,coastal,name,Environment Agency (ArcGIS copy)
+Fistral South,Fistral South,England,50.41415,-5.10154,coastal,name,Environment Agency (ArcGIS copy)
+Flamborough South Landing,Flamborough South Landing,England,54.10425,-0.11842,coastal,name,Environment Agency (ArcGIS copy)
+Fleetwood,Fleetwood,England,53.92660,-3.01997,coastal,name,Environment Agency (ArcGIS copy)
+Folkestone,Folkestone,England,51.08196,1.19131,coastal,name,Environment Agency (ArcGIS copy)
+Formby,Formby,England,53.54823,-3.10624,coastal,name,Environment Agency (ArcGIS copy)
+Fraisthorpe,Fraisthorpe,England,54.04857,-0.21402,coastal,name,Environment Agency (ArcGIS copy)
+Frensham Great Pond,Frensham Great Pond,England,51.15731,-0.79180,inland,name,Environment Agency (ArcGIS copy)
+Frinton,Frinton,England,51.82780,1.24834,coastal,name,Environment Agency (ArcGIS copy)
+Godrevy Towans,Godrevy Towans,England,50.23274,-5.39207,coastal,name,Environment Agency (ArcGIS copy)
+Goodrington,Goodrington,England,50.42353,-3.55950,coastal,name,Environment Agency (ArcGIS copy)
+Gorleston Beach,Gorleston Beach,England,52.56982,1.73350,coastal,name,Environment Agency (ArcGIS copy)
+Gorran Haven Little Perhaver,Gorran Haven Little Perhaver,England,50.24082,-4.78758,coastal,name,Environment Agency (ArcGIS copy)
+Great Western,Great Western,England,50.41596,-5.07660,coastal,name,Environment Agency (ArcGIS copy)
+Great Yarmouth North,Great Yarmouth North,England,52.63227,1.74274,coastal,name,Environment Agency (ArcGIS copy)
+Great Yarmouth Pier,Great Yarmouth Pier,England,52.60530,1.73953,coastal,name,Environment Agency (ArcGIS copy)
+Great Yarmouth South,Great Yarmouth South,England,52.59633,1.73877,coastal,name,Environment Agency (ArcGIS copy)
+Gurnard,Gurnard,England,50.76073,-1.32506,coastal,name,Environment Agency (ArcGIS copy)
+Gwithian Towans,Gwithian Towans,England,50.22798,-5.39193,coastal,name,Environment Agency (ArcGIS copy)
+Gwynver,Gwynver,England,50.08930,-5.68893,coastal,name,Environment Agency (ArcGIS copy)
+Gyllyngvase,Gyllyngvase,England,50.14462,-5.06740,coastal,name,Environment Agency (ArcGIS copy)
+Hampstead Heath (Ladies Pond),Hampstead Heath (Ladies Pond),England,51.56672,-0.16009,inland,name,Environment Agency (ArcGIS copy)
+Hampstead Heath (Mens Pond),Hampstead Heath (Mens Pond),England,51.56334,-0.15662,inland,name,Environment Agency (ArcGIS copy)
+Hampstead Heath (Mixed Pond),Hampstead Heath (Mixed Pond),England,51.56071,-0.16625,inland,name,Environment Agency (ArcGIS copy)
+Harlyn Bay,Harlyn Bay,England,50.54028,-4.99731,coastal,name,Environment Agency (ArcGIS copy)
+Hartland Quay,Hartland Quay,England,50.99554,-4.53369,coastal,name,Environment Agency (ArcGIS copy)
+Hastings Pelham Beach,Hastings Pelham Beach,England,50.85354,0.58580,coastal,name,Environment Agency (ArcGIS copy)
+Haverigg,Haverigg,England,54.18907,-3.28881,coastal,name,Environment Agency (ArcGIS copy)
+Hayle Towans,Hayle Towans,England,50.20475,-5.41706,coastal,name,Environment Agency (ArcGIS copy)
+Heacham,Heacham,England,52.90922,0.47152,coastal,name,Environment Agency (ArcGIS copy)
+Hemsby,Hemsby,England,52.69528,1.71011,coastal,name,Environment Agency (ArcGIS copy)
+Henleaze Lake,Henleaze Lake,England,51.49462,-2.60571,inland,name,Environment Agency (ArcGIS copy)
+Herne Bay,Herne Bay,England,51.37436,1.13954,coastal,name,Environment Agency (ArcGIS copy)
+Herne Bay Central,Herne Bay Central,England,51.37204,1.11855,coastal,name,Environment Agency (ArcGIS copy)
+Highcliffe,Highcliffe,England,50.73698,-1.69847,coastal,name,Environment Agency (ArcGIS copy)
+Hillhead,Hillhead,England,50.81344,-1.22537,coastal,name,Environment Agency (ArcGIS copy)
+Hive,Hive,England,50.69625,-2.72323,coastal,name,Environment Agency (ArcGIS copy)
+Holland,Holland,England,51.81320,1.22584,coastal,name,Environment Agency (ArcGIS copy)
+Hollicombe,Hollicombe,England,50.44880,-3.55352,coastal,name,Environment Agency (ArcGIS copy)
+Holywell Bay,Holywell Bay,England,50.39190,-5.14554,coastal,name,Environment Agency (ArcGIS copy)
+Hope Cove,Hope Cove,England,50.24262,-3.85913,coastal,name,Environment Agency (ArcGIS copy)
+Hornsea,Hornsea,England,53.91411,-0.16048,coastal,name,Environment Agency (ArcGIS copy)
+Hove,Hove,England,50.82321,-0.16668,coastal,name,Environment Agency (ArcGIS copy)
+Humberston Fitties,Humberston Fitties,England,53.53522,0.00837,coastal,name,Environment Agency (ArcGIS copy)
+Hunstanton (Old Hunstanton),Hunstanton (Old Hunstanton),England,52.95366,0.49639,coastal,name,Environment Agency (ArcGIS copy)
+Hunstanton Main Beach,Hunstanton Main Beach,England,52.93684,0.48381,coastal,name,Environment Agency (ArcGIS copy)
+Hythe,Hythe,England,51.06468,1.08142,coastal,name,Environment Agency (ArcGIS copy)
+Ilfracombe Hele,Ilfracombe Hele,England,51.21086,-4.09730,coastal,name,Environment Agency (ArcGIS copy)
+Ilfracombe Tunnels Beach,Ilfracombe Tunnels Beach,England,51.21045,-4.12727,coastal,name,Environment Agency (ArcGIS copy)
+Ingoldmells South,Ingoldmells South,England,53.19393,0.35387,coastal,name,Environment Agency (ArcGIS copy)
+Jaywick,Jaywick,England,51.77263,1.11276,coastal,name,Environment Agency (ArcGIS copy)
+"Joss Bay, Broadstairs","Joss Bay, Broadstairs",England,51.37922,1.44614,coastal,name,Environment Agency (ArcGIS copy)
+Kennack Sands,Kennack Sands,England,50.00511,-5.16362,coastal,name,Environment Agency (ArcGIS copy)
+Kimmeridge Bay,Kimmeridge Bay,England,50.61147,-2.13141,coastal,name,Environment Agency (ArcGIS copy)
+Kingsand,Kingsand,England,50.33359,-4.19940,coastal,name,Environment Agency (ArcGIS copy)
+Ladram Bay,Ladram Bay,England,50.65859,-3.27955,coastal,name,Environment Agency (ArcGIS copy)
+"Lancing, Beach Green","Lancing, Beach Green",England,50.81986,-0.32192,coastal,name,Environment Agency (ArcGIS copy)
+Lee-on-Solent,Lee-on-Solent,England,50.80096,-1.20426,coastal,name,Environment Agency (ArcGIS copy)
+Leigh Bell Wharf,Leigh Bell Wharf,England,51.53902,0.65257,coastal,name,Environment Agency (ArcGIS copy)
+Lepe,Lepe,England,50.78428,-1.35451,coastal,name,Environment Agency (ArcGIS copy)
+Leysdown,Leysdown,England,51.40015,0.92183,coastal,name,Environment Agency (ArcGIS copy)
+Littlehampton,Littlehampton,England,50.80227,-0.53884,coastal,name,Environment Agency (ArcGIS copy)
+Littlestone,Littlestone,England,50.97679,0.96732,coastal,name,Environment Agency (ArcGIS copy)
+Long Rock,Long Rock,England,50.12634,-5.51810,coastal,name,Environment Agency (ArcGIS copy)
+Low Newton,Low Newton,England,55.51321,-1.61552,coastal,name,Environment Agency (ArcGIS copy)
+Lowestoft (North of Claremont Pier),Lowestoft (North of Claremont Pier),England,52.46832,1.74878,coastal,name,Environment Agency (ArcGIS copy)
+Lowestoft (South of Claremont Pier),Lowestoft (South of Claremont Pier),England,52.46390,1.74520,coastal,name,Environment Agency (ArcGIS copy)
+Lulworth Cove,Lulworth Cove,England,50.61892,-2.24933,coastal,name,Environment Agency (ArcGIS copy)
+Lusty Glaze,Lusty Glaze,England,50.42175,-5.06501,coastal,name,Environment Agency (ArcGIS copy)
+Lyme Regis Front Beach,Lyme Regis Front Beach,England,50.72249,-2.93778,coastal,name,Environment Agency (ArcGIS copy)
+Lynmouth,Lynmouth,England,51.23169,-3.82450,coastal,name,Environment Agency (ArcGIS copy)
+Mablethorpe Town,Mablethorpe Town,England,53.34416,0.26437,coastal,name,Environment Agency (ArcGIS copy)
+Maenporth,Maenporth,England,50.12494,-5.09357,coastal,name,Environment Agency (ArcGIS copy)
+Maidencombe,Maidencombe,England,50.50644,-3.51339,coastal,name,Environment Agency (ArcGIS copy)
+Marazion,Marazion,England,50.12650,-5.48079,coastal,name,Environment Agency (ArcGIS copy)
+Margate Fulsam Rock,Margate Fulsam Rock,England,51.39268,1.38654,coastal,name,Environment Agency (ArcGIS copy)
+Margate The Bay,Margate The Bay,England,51.38770,1.37579,coastal,name,Environment Agency (ArcGIS copy)
+Marsden,Marsden,England,54.97802,-1.37659,coastal,name,Environment Agency (ArcGIS copy)
+Marske Sands,Marske Sands,England,54.60000,-1.01708,coastal,name,Environment Agency (ArcGIS copy)
+Mawgan Porth,Mawgan Porth,England,50.46747,-5.03343,coastal,name,Environment Agency (ArcGIS copy)
+Meadfoot,Meadfoot,England,50.45709,-3.50922,coastal,name,Environment Agency (ArcGIS copy)
+Meols,Meols,England,53.40659,-3.15973,coastal,name,Environment Agency (ArcGIS copy)
+Mexico Towans,Mexico Towans,England,50.20105,-5.42380,coastal,name,Environment Agency (ArcGIS copy)
+Middleton-on-sea,Middleton-on-sea,England,50.79030,-0.60391,coastal,name,Environment Agency (ArcGIS copy)
+Milford-on-sea,Milford-on-sea,England,50.72497,-1.61060,coastal,name,Environment Agency (ArcGIS copy)
+Mill Bay,Mill Bay,England,50.22998,-3.76696,coastal,name,Environment Agency (ArcGIS copy)
+Millendreath,Millendreath,England,50.36107,-4.43633,coastal,name,Environment Agency (ArcGIS copy)
+Minehead Terminus,Minehead Terminus,England,51.20757,-3.46706,coastal,name,Environment Agency (ArcGIS copy)
+"Minnis Bay, Birchington","Minnis Bay, Birchington",England,51.38030,1.28368,coastal,name,Environment Agency (ArcGIS copy)
+Minster Leas,Minster Leas,England,51.43294,0.80533,coastal,name,Environment Agency (ArcGIS copy)
+Moggs Eye,Moggs Eye,England,53.27303,0.31844,coastal,name,Environment Agency (ArcGIS copy)
+Morecambe North,Morecambe North,England,54.07745,-2.86073,coastal,name,Environment Agency (ArcGIS copy)
+Morecambe South,Morecambe South,England,54.07283,-2.87645,coastal,name,Environment Agency (ArcGIS copy)
+Moreton,Moreton,England,53.41777,-3.11940,coastal,name,Environment Agency (ArcGIS copy)
+Mothecombe,Mothecombe,England,50.30957,-3.95278,coastal,name,Environment Agency (ArcGIS copy)
+Mother Ivey`s Bay,Mother Ivey`s Bay,England,50.54413,-5.01548,coastal,name,Environment Agency (ArcGIS copy)
+Mundesley,Mundesley,England,52.87696,1.44178,coastal,name,Environment Agency (ArcGIS copy)
+Ness Cove,Ness Cove,England,50.53610,-3.49818,coastal,name,Environment Agency (ArcGIS copy)
+Newbiggin North,Newbiggin North,England,55.18441,-1.51032,coastal,name,Environment Agency (ArcGIS copy)
+Newbiggin South,Newbiggin South,England,55.17886,-1.51479,coastal,name,Environment Agency (ArcGIS copy)
+Norman`s Bay,Norman`s Bay,England,50.82281,0.38670,coastal,name,Environment Agency (ArcGIS copy)
+Northcott Mouth,Northcott Mouth,England,50.84797,-4.55695,coastal,name,Environment Agency (ArcGIS copy)
+Oddicombe,Oddicombe,England,50.48245,-3.51489,coastal,name,Environment Agency (ArcGIS copy)
+Pagham,Pagham,England,50.76753,-0.73647,coastal,name,Environment Agency (ArcGIS copy)
+Paignton Paignton Sands,Paignton Paignton Sands,England,50.43505,-3.55885,coastal,name,Environment Agency (ArcGIS copy)
+Paignton Preston Sands,Paignton Preston Sands,England,50.44444,-3.55620,coastal,name,Environment Agency (ArcGIS copy)
+Par Sands,Par Sands,England,50.34695,-4.69285,coastal,name,Environment Agency (ArcGIS copy)
+Pendower,Pendower,England,50.20565,-4.94783,coastal,name,Environment Agency (ArcGIS copy)
+Pentewan,Pentewan,England,50.28754,-4.78258,coastal,name,Environment Agency (ArcGIS copy)
+Penzance,Penzance,England,50.11465,-5.53557,coastal,name,Environment Agency (ArcGIS copy)
+Perranporth,Perranporth,England,50.34936,-5.15510,coastal,name,Environment Agency (ArcGIS copy)
+Perranporth Penhale Sands,Perranporth Penhale Sands,England,50.35935,-5.15140,coastal,name,Environment Agency (ArcGIS copy)
+Perranuthnoe,Perranuthnoe,England,50.11224,-5.44250,coastal,name,Environment Agency (ArcGIS copy)
+Pevensey Bay,Pevensey Bay,England,50.80997,0.35037,coastal,name,Environment Agency (ArcGIS copy)
+Plymouth Firestone Bay,Plymouth Firestone Bay,England,50.36071,-4.16124,coastal,name,Environment Agency (ArcGIS copy)
+Plymouth Hoe East,Plymouth Hoe East,England,50.36392,-4.14090,coastal,name,Environment Agency (ArcGIS copy)
+Plymouth Hoe West,Plymouth Hoe West,England,50.36401,-4.14554,coastal,name,Environment Agency (ArcGIS copy)
+Poldhu Cove,Poldhu Cove,England,50.03354,-5.26130,coastal,name,Environment Agency (ArcGIS copy)
+Polkerris,Polkerris,England,50.33786,-4.68152,coastal,name,Environment Agency (ArcGIS copy)
+Polstreath,Polstreath,England,50.27437,-4.78420,coastal,name,Environment Agency (ArcGIS copy)
+Polurrian Cove,Polurrian Cove,England,50.02333,-5.25628,coastal,name,Environment Agency (ArcGIS copy)
+Polzeath,Polzeath,England,50.57481,-4.91644,coastal,name,Environment Agency (ArcGIS copy)
+Poole Branksome Chine,Poole Branksome Chine,England,50.70589,-1.90994,coastal,name,Environment Agency (ArcGIS copy)
+Poole Canford Cliffs Chine,Poole Canford Cliffs Chine,England,50.70045,-1.92050,coastal,name,Environment Agency (ArcGIS copy)
+Poole Harbour Lake,Poole Harbour Lake,England,50.71383,-2.02525,coastal,name,Environment Agency (ArcGIS copy)
+Poole Harbour Rockley Sands,Poole Harbour Rockley Sands,England,50.71931,-2.04013,coastal,name,Environment Agency (ArcGIS copy)
+Poole Sandbanks Peninsular,Poole Sandbanks Peninsular,England,50.68868,-1.93737,coastal,name,Environment Agency (ArcGIS copy)
+Poole Shore Road Beach,Poole Shore Road Beach,England,50.69465,-1.92936,coastal,name,Environment Agency (ArcGIS copy)
+Porlock Weir,Porlock Weir,England,51.21901,-3.62627,inland,name,Environment Agency (ArcGIS copy)
+Porth,Porth,England,50.42466,-5.05703,coastal,name,Environment Agency (ArcGIS copy)
+Porthallow,Porthallow,England,50.06856,-5.07932,coastal,name,Environment Agency (ArcGIS copy)
+Porthcothan,Porthcothan,England,50.50902,-5.02354,coastal,name,Environment Agency (ArcGIS copy)
+Porthcurnick,Porthcurnick,England,50.18613,-4.97255,coastal,name,Environment Agency (ArcGIS copy)
+Porthcurno,Porthcurno,England,50.04290,-5.65044,coastal,name,Environment Agency (ArcGIS copy)
+Porthgwidden,Porthgwidden,England,50.21720,-5.47669,coastal,name,Environment Agency (ArcGIS copy)
+Porthkidney Sands,Porthkidney Sands,England,50.19411,-5.43942,coastal,name,Environment Agency (ArcGIS copy)
+Porthleven Sands,Porthleven Sands,England,50.08105,-5.31485,coastal,name,Environment Agency (ArcGIS copy)
+Porthluney,Porthluney,England,50.23677,-4.84330,coastal,name,Environment Agency (ArcGIS copy)
+Porthmeor,Porthmeor,England,50.21528,-5.48342,coastal,name,Environment Agency (ArcGIS copy)
+Porthminster,Porthminster,England,50.20866,-5.47635,coastal,name,Environment Agency (ArcGIS copy)
+Porthoustock,Porthoustock,England,50.05555,-5.06423,coastal,name,Environment Agency (ArcGIS copy)
+Porthpean,Porthpean,England,50.32356,-4.76572,coastal,name,Environment Agency (ArcGIS copy)
+Porthtowan,Porthtowan,England,50.28751,-5.24245,coastal,name,Environment Agency (ArcGIS copy)
+Portland Harbour Castle Cove,Portland Harbour Castle Cove,England,50.59631,-2.45969,coastal,name,Environment Agency (ArcGIS copy)
+Portland Harbour Sandsfoot Castle,Portland Harbour Sandsfoot Castle,England,50.59423,-2.46355,coastal,name,Environment Agency (ArcGIS copy)
+Portmellon,Portmellon,England,50.26183,-4.78557,coastal,name,Environment Agency (ArcGIS copy)
+Portreath,Portreath,England,50.26122,-5.29367,coastal,name,Environment Agency (ArcGIS copy)
+Portwrinkle,Portwrinkle,England,50.36144,-4.30769,coastal,name,Environment Agency (ArcGIS copy)
+Praa Sands East,Praa Sands East,England,50.09927,-5.37877,coastal,name,Environment Agency (ArcGIS copy)
+Praa Sands West,Praa Sands West,England,50.10323,-5.39094,coastal,name,Environment Agency (ArcGIS copy)
+Putsborough,Putsborough,England,51.14580,-4.22092,coastal,name,Environment Agency (ArcGIS copy)
+Ramsgate Sands,Ramsgate Sands,England,51.33223,1.42491,coastal,name,Environment Agency (ArcGIS copy)
+Ramsgate Western Undercliffe,Ramsgate Western Undercliffe,England,51.32660,1.40627,coastal,name,Environment Agency (ArcGIS copy)
+Readymoney Cove,Readymoney Cove,England,50.32952,-4.64521,coastal,name,Environment Agency (ArcGIS copy)
+Redcar Coatham,Redcar Coatham,England,54.62207,-1.08159,coastal,name,Environment Agency (ArcGIS copy)
+Redcar Granville,Redcar Granville,England,54.61735,-1.05227,coastal,name,Environment Agency (ArcGIS copy)
+Redcar Lifeboat Station,Redcar Lifeboat Station,England,54.62006,-1.06076,coastal,name,Environment Agency (ArcGIS copy)
+Redcar Stray,Redcar Stray,England,54.60552,-1.03397,coastal,name,Environment Agency (ArcGIS copy)
+Reighton,Reighton,England,54.16913,-0.24981,coastal,name,Environment Agency (ArcGIS copy)
+Ringstead Bay,Ringstead Bay,England,50.63104,-2.35135,coastal,name,Environment Agency (ArcGIS copy)
+"River Deben Estuary, Waldringfield","River Deben Estuary, Waldringfield",England,52.05493,1.33240,inland,name,Environment Agency (ArcGIS copy)
+Robin Hoods Bay,Robin Hoods Bay,England,54.43016,-0.53187,coastal,name,Environment Agency (ArcGIS copy)
+Roker - Sunderland,Roker - Sunderland,England,54.92575,-1.36492,coastal,name,Environment Agency (ArcGIS copy)
+Runswick Bay,Runswick Bay,England,54.53181,-0.74871,coastal,name,Environment Agency (ArcGIS copy)
+Rutland Water Sykes Lane,Rutland Water Sykes Lane,England,52.66321,-0.61314,coastal,name,Environment Agency (ArcGIS copy)
+Rutland Water Whitwell Creek,Rutland Water Whitwell Creek,England,52.66505,-0.63307,coastal,name,Environment Agency (ArcGIS copy)
+Ryde,Ryde,England,50.73081,-1.14979,coastal,name,Environment Agency (ArcGIS copy)
+Salcombe North Sands,Salcombe North Sands,England,50.23013,-3.78057,coastal,name,Environment Agency (ArcGIS copy)
+Salcombe South Sands,Salcombe South Sands,England,50.22603,-3.78392,coastal,name,Environment Agency (ArcGIS copy)
+Saltburn,Saltburn,England,54.58680,-0.96978,coastal,name,Environment Agency (ArcGIS copy)
+Saltdean,Saltdean,England,50.79931,-0.04167,coastal,name,Environment Agency (ArcGIS copy)
+Sandgate,Sandgate,England,51.07081,1.12180,coastal,name,Environment Agency (ArcGIS copy)
+Sandown,Sandown,England,50.65495,-1.15061,coastal,name,Environment Agency (ArcGIS copy)
+Sandsend,Sandsend,England,54.50138,-0.66736,coastal,name,Environment Agency (ArcGIS copy)
+Sandwich Bay,Sandwich Bay,England,51.28260,1.37966,coastal,name,Environment Agency (ArcGIS copy)
+Sandy Bay,Sandy Bay,England,50.60986,-3.36802,coastal,name,Environment Agency (ArcGIS copy)
+Sandymouth,Sandymouth,England,50.86093,-4.55680,coastal,name,Environment Agency (ArcGIS copy)
+Saunton Sands,Saunton Sands,England,51.11654,-4.22237,coastal,name,Environment Agency (ArcGIS copy)
+Scarborough North Bay,Scarborough North Bay,England,54.29337,-0.40721,coastal,name,Environment Agency (ArcGIS copy)
+Scarborough South Bay,Scarborough South Bay,England,54.28204,-0.39523,coastal,name,Environment Agency (ArcGIS copy)
+Sea Palling,Sea Palling,England,52.79066,1.60394,coastal,name,Environment Agency (ArcGIS copy)
+Seaburn - Sunderland,Seaburn - Sunderland,England,54.93753,-1.36629,coastal,name,Environment Agency (ArcGIS copy)
+Seaford,Seaford,England,50.77130,0.09501,coastal,name,Environment Agency (ArcGIS copy)
+Seagrove,Seagrove,England,50.71630,-1.10685,coastal,name,Environment Agency (ArcGIS copy)
+Seaham Beach,Seaham Beach,England,54.84751,-1.33812,coastal,name,Environment Agency (ArcGIS copy)
+Seaham Hall Beach,Seaham Hall Beach,England,54.85045,-1.34149,coastal,name,Environment Agency (ArcGIS copy)
+Seahouses North,Seahouses North,England,55.59018,-1.66681,coastal,name,Environment Agency (ArcGIS copy)
+Seascale,Seascale,England,54.39528,-3.48934,coastal,name,Environment Agency (ArcGIS copy)
+Seaton (Cornwall),Seaton (Cornwall),England,50.36435,-4.38643,coastal,name,Environment Agency (ArcGIS copy)
+Seaton (Devon),Seaton (Devon),England,50.70336,-3.07052,coastal,name,Environment Agency (ArcGIS copy)
+Seaton Carew Centre,Seaton Carew Centre,England,54.65991,-1.18073,coastal,name,Environment Agency (ArcGIS copy)
+Seaton Carew North,Seaton Carew North,England,54.66467,-1.18604,coastal,name,Environment Agency (ArcGIS copy)
+Seaton Carew North Gare,Seaton Carew North Gare,England,54.64963,-1.16466,coastal,name,Environment Agency (ArcGIS copy)
+Seaton Sluice,Seaton Sluice,England,55.08723,-1.47830,coastal,name,Environment Agency (ArcGIS copy)
+Seatown,Seatown,England,50.72209,-2.82482,coastal,name,Environment Agency (ArcGIS copy)
+Selsey,Selsey,England,50.73629,-0.77030,coastal,name,Environment Agency (ArcGIS copy)
+Sennen,Sennen,England,50.07874,-5.69762,coastal,name,Environment Agency (ArcGIS copy)
+Shaldon,Shaldon,England,50.53982,-3.50238,coastal,name,Environment Agency (ArcGIS copy)
+Shanklin,Shanklin,England,50.62699,-1.17316,coastal,name,Environment Agency (ArcGIS copy)
+Sharrow,Sharrow,England,50.34759,-4.25964,coastal,name,Environment Agency (ArcGIS copy)
+Sheerness,Sheerness,England,51.44326,0.76024,coastal,name,Environment Agency (ArcGIS copy)
+Shell Bay North,Shell Bay North,England,50.67843,-1.94879,coastal,name,Environment Agency (ArcGIS copy)
+Sheringham,Sheringham,England,52.94596,1.20851,coastal,name,Environment Agency (ArcGIS copy)
+Shoebury East,Shoebury East,England,51.53173,0.80384,coastal,name,Environment Agency (ArcGIS copy)
+Shoeburyness,Shoeburyness,England,51.52299,0.77418,coastal,name,Environment Agency (ArcGIS copy)
+Shoreham Beach,Shoreham Beach,England,50.82658,-0.27130,coastal,name,Environment Agency (ArcGIS copy)
+Shorthorn Beach,Shorthorn Beach,England,50.33761,-4.72297,coastal,name,Environment Agency (ArcGIS copy)
+Sidmouth Jacobs Ladder,Sidmouth Jacobs Ladder,England,50.67525,-3.24792,coastal,name,Environment Agency (ArcGIS copy)
+Sidmouth Town,Sidmouth Town,England,50.67618,-3.24303,coastal,name,Environment Agency (ArcGIS copy)
+Silecroft,Silecroft,England,54.21895,-3.35109,coastal,name,Environment Agency (ArcGIS copy)
+Skegness,Skegness,England,53.14417,0.34955,coastal,name,Environment Agency (ArcGIS copy)
+Skipsea,Skipsea,England,53.96195,-0.19018,coastal,name,Environment Agency (ArcGIS copy)
+Slapton Sands Monument,Slapton Sands Monument,England,50.28591,-3.64508,coastal,name,Environment Agency (ArcGIS copy)
+Slapton Sands Torcross,Slapton Sands Torcross,England,50.26620,-3.65211,coastal,name,Environment Agency (ArcGIS copy)
+South Shields,South Shields,England,54.99975,-1.40909,coastal,name,Environment Agency (ArcGIS copy)
+Southend Chalkwell,Southend Chalkwell,England,51.53739,0.67295,coastal,name,Environment Agency (ArcGIS copy)
+Southend Jubilee,Southend Jubilee,England,51.52778,0.72329,coastal,name,Environment Agency (ArcGIS copy)
+Southend Thorpe Bay,Southend Thorpe Bay,England,51.52887,0.75363,coastal,name,Environment Agency (ArcGIS copy)
+Southend Three Shells,Southend Three Shells,England,51.53299,0.71206,coastal,name,Environment Agency (ArcGIS copy)
+Southend Westcliff Bay,Southend Westcliff Bay,England,51.53536,0.68697,coastal,name,Environment Agency (ArcGIS copy)
+Southport,Southport,England,53.65320,-3.02728,coastal,name,Environment Agency (ArcGIS copy)
+Southsea East,Southsea East,England,50.77865,-1.07942,coastal,name,Environment Agency (ArcGIS copy)
+Southwick,Southwick,England,50.82873,-0.23558,coastal,name,Environment Agency (ArcGIS copy)
+Southwold The Denes,Southwold The Denes,England,52.31937,1.67866,coastal,name,Environment Agency (ArcGIS copy)
+Southwold The Pier,Southwold The Pier,England,52.33081,1.68695,coastal,name,Environment Agency (ArcGIS copy)
+Spittal,Spittal,England,55.75686,-1.98883,coastal,name,Environment Agency (ArcGIS copy)
+St Annes,St Annes,England,53.74913,-3.04037,coastal,name,Environment Agency (ArcGIS copy)
+St Annes North,St Annes North,England,53.75973,-3.05088,coastal,name,Environment Agency (ArcGIS copy)
+St Bees,St Bees,England,54.48993,-3.60857,coastal,name,Environment Agency (ArcGIS copy)
+St Helens,St Helens,England,50.69859,-1.09862,coastal,name,Environment Agency (ArcGIS copy)
+St Leonards,St Leonards,England,50.84990,0.55147,coastal,name,Environment Agency (ArcGIS copy)
+St Margaret`s Bay,St Margaret`s Bay,England,51.15062,1.38574,coastal,name,Environment Agency (ArcGIS copy)
+St Mary's Bay (Devon),St Mary's Bay (Devon),England,50.38523,-3.50362,coastal,name,Environment Agency (ArcGIS copy)
+St Mary's Bay (Kent),St Mary's Bay (Kent),England,51.01059,0.98230,coastal,name,Environment Agency (ArcGIS copy)
+"St Mildred's Bay, Westgate","St Mildred's Bay, Westgate",England,51.38489,1.34276,coastal,name,Environment Agency (ArcGIS copy)
+Stokes Bay,Stokes Bay,England,50.77757,-1.15036,coastal,name,Environment Agency (ArcGIS copy)
+Studland Knoll House,Studland Knoll House,England,50.65208,-1.95284,coastal,name,Environment Agency (ArcGIS copy)
+Summerleaze,Summerleaze,England,50.83117,-4.55205,coastal,name,Environment Agency (ArcGIS copy)
+Sutton-on-Sea,Sutton-on-Sea,England,53.31461,0.28382,coastal,name,Environment Agency (ArcGIS copy)
+Swanage Central,Swanage Central,England,50.61342,-1.95751,coastal,name,Environment Agency (ArcGIS copy)
+Swanpool,Swanpool,England,50.14062,-5.07583,coastal,name,Environment Agency (ArcGIS copy)
+Tankerton,Tankerton,England,51.36544,1.04583,coastal,name,Environment Agency (ArcGIS copy)
+Teignmouth Holcombe,Teignmouth Holcombe,England,50.56188,-3.47464,coastal,name,Environment Agency (ArcGIS copy)
+Teignmouth Town,Teignmouth Town,England,50.54537,-3.49346,coastal,name,Environment Agency (ArcGIS copy)
+The Serpentine - Hyde Park,The Serpentine - Hyde Park,England,51.50491,-0.16907,coastal,name,Environment Agency (ArcGIS copy)
+Thurlestone North,Thurlestone North,England,50.26393,-3.86181,coastal,name,Environment Agency (ArcGIS copy)
+Thurlestone South,Thurlestone South,England,50.26039,-3.85816,coastal,name,Environment Agency (ArcGIS copy)
+Tolcarne,Tolcarne,England,50.41766,-5.07347,coastal,name,Environment Agency (ArcGIS copy)
+Torre Abbey,Torre Abbey,England,50.46244,-3.53599,coastal,name,Environment Agency (ArcGIS copy)
+Totland Bay,Totland Bay,England,50.68082,-1.54567,coastal,name,Environment Agency (ArcGIS copy)
+Towan,Towan,England,50.41504,-5.08433,coastal,name,Environment Agency (ArcGIS copy)
+Trebarwith Strand,Trebarwith Strand,England,50.64497,-4.76164,coastal,name,Environment Agency (ArcGIS copy)
+Tregonhawke,Tregonhawke,England,50.34086,-4.24288,coastal,name,Environment Agency (ArcGIS copy)
+Trevaunance Cove,Trevaunance Cove,England,50.32039,-5.20123,coastal,name,Environment Agency (ArcGIS copy)
+Trevone Bay,Trevone Bay,England,50.54574,-4.97747,coastal,name,Environment Agency (ArcGIS copy)
+Treyarnon Bay,Treyarnon Bay,England,50.52613,-5.02266,coastal,name,Environment Agency (ArcGIS copy)
+Tynemouth Cullercoats,Tynemouth Cullercoats,England,55.03478,-1.43102,coastal,name,Environment Agency (ArcGIS copy)
+Tynemouth King Edwards Bay,Tynemouth King Edwards Bay,England,55.01932,-1.41900,coastal,name,Environment Agency (ArcGIS copy)
+Tynemouth Long Sands North,Tynemouth Long Sands North,England,55.03042,-1.42868,coastal,name,Environment Agency (ArcGIS copy)
+Tynemouth Long Sands South,Tynemouth Long Sands South,England,55.02408,-1.42327,coastal,name,Environment Agency (ArcGIS copy)
+Upton Towans,Upton Towans,England,50.21518,-5.40291,coastal,name,Environment Agency (ArcGIS copy)
+Vault Beach,Vault Beach,England,50.23488,-4.78765,coastal,name,Environment Agency (ArcGIS copy)
+Ventnor,Ventnor,England,50.59311,-1.20995,coastal,name,Environment Agency (ArcGIS copy)
+Wallasey,Wallasey,England,53.43360,-3.07728,coastal,name,Environment Agency (ArcGIS copy)
+Walney Biggar Bank,Walney Biggar Bank,England,54.09502,-3.25836,coastal,name,Environment Agency (ArcGIS copy)
+Walney Sandy Gap,Walney Sandy Gap,England,54.10216,-3.26317,coastal,name,Environment Agency (ArcGIS copy)
+Walney West Shore,Walney West Shore,England,54.12079,-3.27163,coastal,name,Environment Agency (ArcGIS copy)
+"Walpole Bay, Margate","Walpole Bay, Margate",England,51.39225,1.39913,coastal,name,Environment Agency (ArcGIS copy)
+Walton,Walton,England,51.84706,1.27328,coastal,name,Environment Agency (ArcGIS copy)
+Warkworth,Warkworth,England,55.35121,-1.59280,coastal,name,Environment Agency (ArcGIS copy)
+Watcombe,Watcombe,England,50.49562,-3.51530,coastal,name,Environment Agency (ArcGIS copy)
+Watergate Bay,Watergate Bay,England,50.44375,-5.04262,coastal,name,Environment Agency (ArcGIS copy)
+Wells,Wells,England,52.97360,0.84908,coastal,name,Environment Agency (ArcGIS copy)
+Wembury,Wembury,England,50.31798,-4.08517,coastal,name,Environment Agency (ArcGIS copy)
+West Bay (West),West Bay (West),England,50.71097,-2.76654,coastal,name,Environment Agency (ArcGIS copy)
+"West Bay, Westgate","West Bay, Westgate",England,51.38320,1.33231,coastal,name,Environment Agency (ArcGIS copy)
+"West Beach, Whitstable","West Beach, Whitstable",England,51.35433,1.01176,coastal,name,Environment Agency (ArcGIS copy)
+West Kirby,West Kirby,England,53.37050,-3.19317,coastal,name,Environment Agency (ArcGIS copy)
+West Mersea,West Mersea,England,51.77040,0.93024,coastal,name,Environment Agency (ArcGIS copy)
+West Runton,West Runton,England,52.94171,1.25278,coastal,name,Environment Agency (ArcGIS copy)
+West Wittering,West Wittering,England,50.77649,-0.91210,coastal,name,Environment Agency (ArcGIS copy)
+"Westbrook Bay, Margate","Westbrook Bay, Margate",England,51.38614,1.36317,coastal,name,Environment Agency (ArcGIS copy)
+Weston Main,Weston Main,England,51.34125,-2.98338,coastal,name,Environment Agency (ArcGIS copy)
+Weston-super-Mare Sand Bay,Weston-super-Mare Sand Bay,England,51.36448,-2.96609,coastal,name,Environment Agency (ArcGIS copy)
+Weston-super-Mare Uphill Slipway,Weston-super-Mare Uphill Slipway,England,51.32471,-2.99031,coastal,name,Environment Agency (ArcGIS copy)
+Westward Ho!,Westward Ho!,England,51.04376,-4.23618,coastal,name,Environment Agency (ArcGIS copy)
+Weymouth Central,Weymouth Central,England,50.61445,-2.45223,coastal,name,Environment Agency (ArcGIS copy)
+Weymouth Lodmoor,Weymouth Lodmoor,England,50.62587,-2.44216,coastal,name,Environment Agency (ArcGIS copy)
+"Wharfe at Cromwheel, Ilkley","Wharfe at Cromwheel, Ilkley",England,53.93189,-1.81618,coastal,name,Environment Agency (ArcGIS copy)
+Wharfe at  Ilkley Stepping Stones (Investigation),Wharfe at Ilkley Stepping Stones (Investigation),England,53.93051,-1.80014,coastal,name,Environment Agency (ArcGIS copy)
+Wherry Town,Wherry Town,England,50.10892,-5.54490,coastal,name,Environment Agency (ArcGIS copy)
+Whitby,Whitby,England,54.49170,-0.62458,coastal,name,Environment Agency (ArcGIS copy)
+Whitecliff Bay,Whitecliff Bay,England,50.67193,-1.09425,coastal,name,Environment Agency (ArcGIS copy)
+Whitley Bay,Whitley Bay,England,55.04889,-1.44514,coastal,name,Environment Agency (ArcGIS copy)
+Widemouth Sand,Widemouth Sand,England,50.79309,-4.55764,coastal,name,Environment Agency (ArcGIS copy)
+Wilsthorpe,Wilsthorpe,England,54.06624,-0.20750,coastal,name,Environment Agency (ArcGIS copy)
+Winchelsea,Winchelsea,England,50.90640,0.71815,coastal,name,Environment Agency (ArcGIS copy)
+"Windermere, Fellfoot","Windermere, Fellfoot",England,54.27452,-2.95377,inland,name,Environment Agency (ArcGIS copy)
+"Windermere, Lakeside YMCA","Windermere, Lakeside YMCA",England,54.30040,-2.96146,inland,name,Environment Agency (ArcGIS copy)
+"Windermere, Millerground Landing","Windermere, Millerground Landing",England,54.38071,-2.92254,inland,name,Environment Agency (ArcGIS copy)
+"Windermere, Rayrigg Meadow","Windermere, Rayrigg Meadow",England,54.37816,-2.92250,inland,name,Environment Agency (ArcGIS copy)
+Withernsea,Withernsea,England,53.73083,0.03601,coastal,name,Environment Agency (ArcGIS copy)
+Wolvercote Mill Stream,Wolvercote Mill Stream,England,51.78082,-1.29596,inland,name,Environment Agency (ArcGIS copy)
+Woolacombe Village,Woolacombe Village,England,51.17164,-4.20971,coastal,name,Environment Agency (ArcGIS copy)
+Worthing,Worthing,England,50.80726,-0.38483,coastal,name,Environment Agency (ArcGIS copy)
+Yaverland,Yaverland,England,50.66180,-1.13321,coastal,name,Environment Agency (ArcGIS copy)
+36800,Aberafan,Wales,51.59333,-3.81766,coastal,name,Natural Resources Wales
+39950,Aberdaron,Wales,52.80288,-4.71124,coastal,name,Natural Resources Wales
+39050,Aberdyfi,Wales,52.54187,-4.05521,coastal,name,Natural Resources Wales
+39070,Aberdyfi Rural,Wales,52.55149,-4.08055,coastal,name,Natural Resources Wales
+38520,Abereiddy,Wales,51.93617,-5.20586,coastal,name,Natural Resources Wales
+39985,Aberffraw,Wales,53.18028,-4.46694,coastal,name,Natural Resources Wales
+40450,Abergele (Pensarn),Wales,53.29741,-3.58516,coastal,name,Natural Resources Wales
+38540,Abermawr,Wales,51.96982,-5.08372,coastal,name,Natural Resources Wales
+38660,Aberporth,Wales,52.13499,-4.54724,coastal,name,Natural Resources Wales
+39900,Abersoch,Wales,52.82066,-4.49935,coastal,name,Natural Resources Wales
+38900,Aberystwyth North,Wales,52.41665,-4.08587,coastal,name,Natural Resources Wales
+38800,Aberystwyth South,Wales,52.41133,-4.08997,coastal,name,Natural Resources Wales
+37900,Amroth Central,Wales,51.73293,-4.65407,coastal,name,Natural Resources Wales
+38238,Barafundle,Wales,51.61829,-4.90402,coastal,name,Natural Resources Wales
+39300,Barmouth,Wales,52.72280,-4.06192,coastal,name,Natural Resources Wales
+40100,Benllech,Wales,53.31941,-4.21310,coastal,name,Natural Resources Wales
+39000,Borth,Wales,52.49082,-4.05453,coastal,name,Natural Resources Wales
+39995,Borth Wen,Wales,53.24386,-4.58931,coastal,name,Natural Resources Wales
+37000,Bracelet Bay,Wales,51.56753,-3.97857,coastal,name,Natural Resources Wales
+38300,Broad Haven (Central),Wales,51.78188,-5.10262,inland,name,Natural Resources Wales
+38240,Broad Haven (South),Wales,51.60811,-4.92240,inland,name,Natural Resources Wales
+38460,Caerfai,Wales,51.87286,-5.25360,coastal,name,Natural Resources Wales
+38150,"Castle Beach, Tenby",Wales,51.67169,-4.69522,coastal,name,Natural Resources Wales
+37300,Caswell Bay,Wales,51.56971,-4.03294,coastal,name,Natural Resources Wales
+40050,Cemaes,Wales,53.41423,-4.44916,coastal,name,Natural Resources Wales
+40030,Church Bay,Wales,53.37402,-4.55736,coastal,name,Natural Resources Wales
+38685,Cilborth,Wales,52.16207,-4.47022,coastal,name,Natural Resources Wales
+38920,Clarach South,Wales,52.43342,-4.07981,coastal,name,Natural Resources Wales
+36350,Col-Huw Beach (Llantwit Major),Wales,51.39639,-3.50176,coastal,name,Natural Resources Wales
+36300,Cold Knap Barry,Wales,51.38995,-3.29695,coastal,name,Natural Resources Wales
+40400,Colwyn Bay,Wales,53.30561,-3.73278,coastal,name,Natural Resources Wales
+40425,Colwyn Bay Porth Eirias,Wales,53.29817,-3.71850,coastal,name,Natural Resources Wales
+37980,Coppet Hall,Wales,51.71599,-4.69341,coastal,name,Natural Resources Wales
+39600,Craig Du Beach Central,Wales,52.90513,-4.17794,coastal,name,Natural Resources Wales
+39700,Criccieth,Wales,52.91918,-4.22754,coastal,name,Natural Resources Wales
+38260,Dale,Wales,51.70869,-5.16854,coastal,name,Natural Resources Wales
+38340,Druidston Haven,Wales,51.81275,-5.10397,coastal,name,Natural Resources Wales
+39360,Dyffryn (Llanendwyn),Wales,52.78173,-4.12595,coastal,name,Natural Resources Wales
+39200,Fairbourne,Wales,52.69739,-4.05969,coastal,name,Natural Resources Wales
+38235,Freshwater East,Wales,51.64470,-4.86530,coastal,name,Natural Resources Wales
+38248,Freshwater West,Wales,51.65654,-5.05936,coastal,name,Natural Resources Wales
+39790,Glan Don Beach,Wales,52.88810,-4.40333,coastal,name,Natural Resources Wales
+39500,Harlech,Wales,52.86169,-4.12911,coastal,name,Natural Resources Wales
+36100,Jackson's Bay Barry Island,Wales,51.39135,-3.26327,coastal,name,Natural Resources Wales
+40500,Kinmel Bay (Sandy Cove),Wales,53.31651,-3.52556,coastal,name,Natural Resources Wales
+37200,Langland Bay,Wales,51.56814,-4.01080,coastal,name,Natural Resources Wales
+37100,Limeslade Bay,Wales,51.56619,-3.98454,coastal,name,Natural Resources Wales
+38295,Little Haven,Wales,51.77395,-5.10800,coastal,name,Natural Resources Wales
+39400,Llandanwg,Wales,52.83203,-4.12870,coastal,name,Natural Resources Wales
+40140,Llanddona,Wales,53.30836,-4.15369,coastal,name,Natural Resources Wales
+39980,Llanddwyn,Wales,53.14061,-4.38840,coastal,name,Natural Resources Wales
+40300,Llandudno North Shore,Wales,53.32530,-3.82839,coastal,name,Natural Resources Wales
+40200,Llandudno West Shore,Wales,53.31734,-3.85462,coastal,name,Natural Resources Wales
+40170,Llanfairfechan,Wales,53.26282,-3.98016,coastal,name,Natural Resources Wales
+38680,Llangrannog,Wales,52.16008,-4.47145,coastal,name,Natural Resources Wales
+36040,Llanishen Reservoir,Wales,51.53121,-3.17330,inland,name,Natural Resources Wales
+38750,Llanrhystud,Wales,52.29984,-4.16575,coastal,name,Natural Resources Wales
+39975,Llyn Padarn,Wales,53.12583,-4.13265,inland,name,Natural Resources Wales
+38220,Lydstep,Wales,51.65186,-4.75963,coastal,name,Natural Resources Wales
+38230,Manorbier,Wales,51.64285,-4.80382,coastal,name,Natural Resources Wales
+40550,"Marine Lake, Rhyl",Wales,53.31288,-3.50092,inland,name,Natural Resources Wales
+38280,Marloes Sands,Wales,51.72212,-5.21030,coastal,name,Natural Resources Wales
+39970,Morfa Dinlle,Wales,53.08442,-4.33825,coastal,name,Natural Resources Wales
+39960,Morfa Nefyn,Wales,52.93835,-4.55880,coastal,name,Natural Resources Wales
+38640,Mwnt,Wales,52.13587,-4.64073,coastal,name,Natural Resources Wales
+38690,New Quay Harbour,Wales,52.21420,-4.35754,coastal,name,Natural Resources Wales
+38688,New Quay North,Wales,52.21594,-4.35878,coastal,name,Natural Resources Wales
+38400,Newgale,Wales,51.85227,-5.12338,coastal,name,Natural Resources Wales
+38600,Newport North,Wales,52.02843,-4.83848,coastal,name,Natural Resources Wales
+38380,Nolton Haven,Wales,51.82461,-5.10838,coastal,name,Natural Resources Wales
+36450,Ogmore-By-Sea,Wales,51.46734,-3.64211,coastal,name,Natural Resources Wales
+37400,Oxwich Bay,Wales,51.55700,-4.16053,coastal,name,Natural Resources Wales
+37700,Pembrey,Wales,51.67400,-4.31422,coastal,name,Natural Resources Wales
+38210,Penally,Wales,51.65777,-4.71503,coastal,name,Natural Resources Wales
+36050,Penarth Beach,Wales,51.43219,-3.16826,coastal,name,Natural Resources Wales
+38675,Penbryn,Wales,52.14408,-4.49641,coastal,name,Natural Resources Wales
+37800,Pendine,Wales,51.74162,-4.55322,coastal,name,Natural Resources Wales
+40180,Penmaenmawr,Wales,53.27381,-3.92398,coastal,name,Natural Resources Wales
+38630,Poppit West,Wales,52.10579,-4.69975,coastal,name,Natural Resources Wales
+37500,Port Eynon Bay,Wales,51.54397,-4.20855,coastal,name,Natural Resources Wales
+40010,Porth Dafarch,Wales,53.28653,-4.65221,coastal,name,Natural Resources Wales
+39965,Porth Nefyn,Wales,52.93766,-4.53054,coastal,name,Natural Resources Wales
+39920,Porth Neigwl,Wales,52.80686,-4.55198,coastal,name,Natural Resources Wales
+40700,Prestatyn Central,Wales,53.34628,-3.41572,coastal,name,Natural Resources Wales
+39800,Pwllheli,Wales,52.87936,-4.42217,coastal,name,Natural Resources Wales
+36700,Rest Bay Porthcawl,Wales,51.48875,-3.72409,coastal,name,Natural Resources Wales
+39990,Rhosneigr,Wales,53.21961,-4.51219,coastal,name,Natural Resources Wales
+37600,Rhossili,Wales,51.59410,-4.29504,coastal,name,Natural Resources Wales
+40600,Rhyl Central,Wales,53.33087,-3.50005,coastal,name,Natural Resources Wales
+40650,Rhyl East,Wales,53.32598,-3.48689,coastal,name,Natural Resources Wales
+36600,Sandy Bay Porthcawl,Wales,51.47826,-3.69411,coastal,name,Natural Resources Wales
+38255,Sandy Haven,Wales,51.72299,-5.10078,coastal,name,Natural Resources Wales
+38000,Saundersfoot,Wales,51.71136,-4.69758,coastal,name,Natural Resources Wales
+39993,Silver Bay Rhoscolyn,Wales,53.24592,-4.56050,coastal,name,Natural Resources Wales
+36400,Southerndown,Wales,51.44636,-3.60634,coastal,name,Natural Resources Wales
+40105,St Davids - Benllech,Wales,53.31485,-4.20701,coastal,name,Natural Resources Wales
+36900,Swansea Bay,Wales,51.61167,-3.96067,coastal,name,Natural Resources Wales
+39350,Tal-y-Bont,Wales,52.76871,-4.10990,coastal,name,Natural Resources Wales
+38100,Tenby North,Wales,51.67526,-4.70157,coastal,name,Natural Resources Wales
+38200,Tenby South,Wales,51.66782,-4.70335,coastal,name,Natural Resources Wales
+38620,"The Warren, Hay On Wye",Wales,52.07654,-3.13708,coastal,name,Natural Resources Wales
+38700,Traeth Gwyn New Quay,Wales,52.21024,-4.34712,coastal,name,Natural Resources Wales
+40085,Traeth Lligwy,Wales,53.36318,-4.25715,coastal,name,Natural Resources Wales
+40000,Trearddur Bay,Wales,53.27839,-4.61780,coastal,name,Natural Resources Wales
+36500,Trecco Bay Porthcawl,Wales,51.47692,-3.68480,coastal,name,Natural Resources Wales
+38670,Tresaith,Wales,52.13541,-4.51780,coastal,name,Natural Resources Wales
+39100,Tywyn,Wales,52.58201,-4.10210,coastal,name,Natural Resources Wales
+36325,Watch House Bay,Wales,51.38799,-3.28602,coastal,name,Natural Resources Wales
+38250,West Angle,Wales,51.68627,-5.10672,coastal,name,Natural Resources Wales
+38500,Whitesands,Wales,51.89611,-5.29577,coastal,name,Natural Resources Wales
+36200,Whitmore Bay Barry Island,Wales,51.38836,-3.27397,coastal,name,Natural Resources Wales
+37940,Wiseman's Bridge,Wales,51.72321,-4.68486,coastal,name,Natural Resources Wales
+UKS761601,Aberdeen,Scotland,57.15547,-2.07766,coastal,name,SEPA
+UKS761602,Aberdour (Silversands),Scotland,56.05313,-3.28445,coastal,name,SEPA
+UKS7616086,Aberdour Harbour (Black Sands),Scotland,56.05104,-3.29562,coastal,name,SEPA
+UKS7616066,Achmelvich,Scotland,58.17034,-5.30763,coastal,name,SEPA
+UKS7616087,Anstruther (Billow Ness),Scotland,56.21781,-2.70660,coastal,name,SEPA
+UKS761603,Arbroath (West Links),Scotland,56.55091,-2.60230,coastal,name,SEPA
+UKS761604,Ayr (South Beach),Scotland,55.46224,-4.64347,coastal,name,SEPA
+UKS7616097,Ballachulish Peninsula,Scotland,56.68090,-5.13433,coastal,name,SEPA
+SEPA-ballachulishpenninsula,Ballachulish Penninsula,Scotland,56.68041,-5.13293,coastal,name,SEPA
+UKS761605,Balmedie,Scotland,57.25563,-2.03397,coastal,name,SEPA
+UKS7616094,Barassie,Scotland,55.55652,-4.65877,coastal,name,SEPA
+UKS761606,Brighouse Bay,Scotland,54.78554,-4.12392,coastal,name,SEPA
+UKS7616067,Broad Sands,Scotland,56.06329,-2.76539,coastal,name,SEPA
+UKS761607,Broughty Ferry,Scotland,56.46452,-2.86336,coastal,name,SEPA
+UKS761608,Burntisland,Scotland,56.05809,-3.22029,coastal,name,SEPA
+UKS761609,Carnoustie,Scotland,56.49797,-2.70870,coastal,name,SEPA
+UKS7616010,Carrick,Scotland,54.82435,-4.21969,coastal,name,SEPA
+UKS7616055,Coldingham,Scotland,55.89207,-2.13318,coastal,name,SEPA
+UKS7616090,Collieston,Scotland,57.34724,-1.93386,coastal,name,SEPA
+UKS7616011,Crail (Roome Bay),Scotland,56.26135,-2.61621,coastal,name,SEPA
+UKS7616093,Cruden Bay,Scotland,57.40946,-1.85585,coastal,name,SEPA
+UKS7616013,Cullen Bay,Scotland,57.69454,-2.83505,coastal,name,SEPA
+UKS7616068,Culzean,Scotland,55.34884,-4.80822,coastal,name,SEPA
+UKS7616069,Dhoon Bay,Scotland,54.81423,-4.09069,coastal,name,SEPA
+UKS7616015,Dores,Scotland,57.38371,-4.33595,coastal,name,SEPA
+UKS7616016,Dornoch,Scotland,57.87800,-4.01663,coastal,name,SEPA
+UKS7616017,Dunbar (Belhaven),Scotland,56.00381,-2.55494,coastal,name,SEPA
+UKS7616018,Dunbar (East),Scotland,56.00276,-2.51088,coastal,name,SEPA
+UKS7616019,Dunnet,Scotland,58.61755,-3.35140,coastal,name,SEPA
+UKS7616064,Elie (Harbour) and Earlsferry,Scotland,56.18806,-2.82491,coastal,name,SEPA
+UKS7616065,Elie (Ruby Bay),Scotland,56.18583,-2.81468,coastal,name,SEPA
+UKS7616021,Ettrick Bay,Scotland,55.84767,-5.13679,coastal,name,SEPA
+UKS7616022,Eyemouth,Scotland,55.87384,-2.09007,coastal,name,SEPA
+UKS7616070,Findhorn,Scotland,57.66396,-3.61815,coastal,name,SEPA
+UKS7616089,Fisherrow Sands,Scotland,55.94627,-3.07115,coastal,name,SEPA
+UKS7616043,Fraserburgh (Philorth),Scotland,57.67530,-1.96613,coastal,name,SEPA
+UKS7616023,Fraserburgh (Tiger Hill),Scotland,57.68060,-1.99312,coastal,name,SEPA
+UKS7616092,Gairloch Beach,Scotland,57.71722,-5.68871,coastal,name,SEPA
+UKS7616024,Ganavan,Scotland,56.43888,-5.46975,coastal,name,SEPA
+UKS7616025,Girvan,Scotland,55.23732,-4.86150,coastal,name,SEPA
+UKS7616026,Gullane,Scotland,56.03985,-2.84436,coastal,name,SEPA
+UKS7616071,Heads of Ayr,Scotland,55.43449,-4.68527,coastal,name,SEPA
+UKS7616027,Inverboyndie,Scotland,57.67134,-2.55175,coastal,name,SEPA
+UKS7616028,Irvine,Scotland,55.60157,-4.68878,coastal,name,SEPA
+UKS7616072,Kinghorn (Harbour Beach),Scotland,56.06753,-3.17209,coastal,name,SEPA
+UKS7616029,Kinghorn (Pettycur),Scotland,56.06274,-3.18303,coastal,name,SEPA
+UKS7616030,Kingsbarns,Scotland,56.30201,-2.64130,coastal,name,SEPA
+UKS7616073,Kirkcaldy (Seafield),Scotland,56.09460,-3.15716,coastal,name,SEPA
+UKS7616031,Largs (Pencil Beach),Scotland,55.78242,-4.86074,coastal,name,SEPA
+UKS7616074,Leven,Scotland,56.20134,-2.97510,coastal,name,SEPA
+UKS7616075,Loch Morlich,Scotland,57.16702,-3.70221,inland,name,SEPA
+UKS7616032,Longniddry,Scotland,55.98417,-2.90521,coastal,name,SEPA
+UKS7616076,Lossiemouth (East),Scotland,57.71782,-3.27657,coastal,name,SEPA
+UKS7616095,Lower Largo,Scotland,56.21187,-2.93419,coastal,name,SEPA
+UKS7616077,Lunan Bay,Scotland,56.65517,-2.50235,coastal,name,SEPA
+UKS7616078,Lunderston Bay,Scotland,55.93004,-4.87642,coastal,name,SEPA
+UKS7616033,Luss Bay,Scotland,56.10341,-4.63805,coastal,name,SEPA
+UKS7616034,Machrihanish,Scotland,55.42504,-5.72960,coastal,name,SEPA
+UKS7616079,Maidens,Scotland,55.33812,-4.81284,coastal,name,SEPA
+UKS7616014,Millport Bay,Scotland,55.75276,-4.92395,coastal,name,SEPA
+UKS7616088,Monifieth,Scotland,56.47744,-2.81332,coastal,name,SEPA
+UKS7616035,Montrose,Scotland,56.71171,-2.44507,coastal,name,SEPA
+UKS7616080,Mossyard,Scotland,54.84067,-4.25555,coastal,name,SEPA
+UKS7616037,Nairn (Central),Scotland,57.59018,-3.87139,coastal,name,SEPA
+UKS7616038,Nairn (East),Scotland,57.59349,-3.85685,coastal,name,SEPA
+UKS7616039,North Berwick (Milsey Bay),Scotland,56.05877,-2.70475,coastal,name,SEPA
+UKS7616040,North Berwick (West),Scotland,56.05989,-2.72158,coastal,name,SEPA
+UKS7616041,Pease Bay,Scotland,55.93236,-2.33347,coastal,name,SEPA
+UKS7616042,Peterhead (Lido),Scotland,57.49661,-1.79329,inland,name,SEPA
+UKS7616044,Portobello (Central),Scotland,55.95271,-3.10182,coastal,name,SEPA
+UKS7616045,Portobello (West),Scotland,55.95962,-3.11775,coastal,name,SEPA
+UKS7616046,Prestwick,Scotland,55.50138,-4.62230,coastal,name,SEPA
+UKS7616047,Rockcliffe,Scotland,54.86461,-3.79678,coastal,name,SEPA
+UKS7616048,Rosehearty,Scotland,57.69861,-2.11255,coastal,name,SEPA
+UKS7616081,Rosemarkie,Scotland,57.59344,-4.11128,coastal,name,SEPA
+UKS7616049,Saltcoats/Ardrossan,Scotland,55.63937,-4.80654,coastal,name,SEPA
+UKS7616091,Sand Beach,Scotland,57.73505,-5.76692,coastal,name,SEPA
+UKS7616050,Sandyhills,Scotland,54.87835,-3.72844,coastal,name,SEPA
+UKS7616082,Seacliff,Scotland,56.05261,-2.63577,coastal,name,SEPA
+UKS7616083,Seamill,Scotland,55.68579,-4.86796,coastal,name,SEPA
+UKS7616051,Seton Sands,Scotland,55.97581,-2.91913,coastal,name,SEPA
+UKS7616053,Southerness,Scotland,54.87033,-3.59585,coastal,name,SEPA
+UKS7616056,St Andrews (East Sands),Scotland,56.33660,-2.77798,coastal,name,SEPA
+UKS7616057,St Andrews (West Sands),Scotland,56.34886,-2.80292,coastal,name,SEPA
+UKS7616058,Stonehaven,Scotland,56.96559,-2.20408,coastal,name,SEPA
+UKS7616059,Thorntonloch,Scotland,55.96206,-2.39588,coastal,name,SEPA
+UKS7616085,Thurso,Scotland,58.59868,-3.52110,coastal,name,SEPA
+UKS7616060,Troon (South Beach),Scotland,55.54031,-4.66288,coastal,name,SEPA
+UKS7616096,Wardie Bay,Scotland,55.98064,-3.21716,coastal,name,SEPA
+UKS7616062,Whitesands,Scotland,55.98901,-2.46344,coastal,name,SEPA
+UKS7616063,Yellow Craig,Scotland,56.06518,-2.78034,coastal,name,SEPA
+UKGBNIPA3_20001,Ballycastle,Northern Ireland,55.20628,-6.22927,coastal,name,DAERA
+UKGBNIPA3_20004,Ballygalley,Northern Ireland,54.89994,-5.85701,coastal,name,DAERA
+UKGBNIPA3_20016,Ballyholme,Northern Ireland,54.66746,-5.64389,coastal,name,DAERA
+UKGBNIPA3_20030,Ballyhornan,Northern Ireland,54.30239,-5.55198,coastal,name,DAERA
+UKGBNIPA3_20018,Ballywalter,Northern Ireland,54.53859,-5.48154,coastal,name,DAERA
+Brompton Bay,Brompton Bay,Northern Ireland,54.66816,-5.68392,coastal,name,DAERA
+UKGBNIPA3_20002,Brown's Bay,Northern Ireland,54.85373,-5.76659,coastal,name,DAERA
+UKGBNIPA3_20003,Carnlough,Northern Ireland,54.98468,-5.98706,coastal,name,DAERA
+UKGBNIPA3_20009,Castlerock,Northern Ireland,55.16939,-6.78220,coastal,name,DAERA
+UKGBNIPA3_20028,Cloughey,Northern Ireland,54.43728,-5.46505,coastal,name,DAERA
+UKGBNIPA3_20008,Cranfield,Northern Ireland,54.02844,-6.07275,coastal,name,DAERA
+UKGBNIPA3_20013,Crawfordsburn,Northern Ireland,54.66959,-5.72427,coastal,name,DAERA
+Cushendall,Cushendall,Northern Ireland,55.08346,-6.05381,coastal,name,DAERA
+Donaghadee,Donaghadee,Northern Ireland,54.64373,-5.53594,coastal,name,DAERA
+UKGBNIPA3_20022,Downhill,Northern Ireland,55.16807,-6.83223,coastal,name,DAERA
+Drain's Bay,Drain's Bay,Northern Ireland,54.88173,-5.83505,coastal,name,DAERA
+UKGBNIPA3_20015,Groomsport,Northern Ireland,54.67623,-5.60911,coastal,name,DAERA
+UKGBNIPA3_20014,Helen's Bay,Northern Ireland,54.67382,-5.73545,coastal,name,DAERA
+UKGBNIPA3_20029,Kilclief,Northern Ireland,54.33336,-5.54305,coastal,name,DAERA
+UKGBNIPA3_20017,Millisle,Northern Ireland,54.60465,-5.52307,coastal,name,DAERA
+UKGBNIPA3_20024,Murlough,Northern Ireland,54.22856,-5.85500,coastal,name,DAERA
+UKGBNIPA3_20006,Newcastle,Northern Ireland,54.21169,-5.88389,coastal,name,DAERA
+UKGBNIPA3_20021,Portballintrae Salmon Rock,Northern Ireland,55.22036,-6.54378,coastal,name,DAERA
+Portmuck,Portmuck,Northern Ireland,54.84816,-5.72924,coastal,name,DAERA
+UKGBNIPA3_20026,Portrush Curran Strand,Northern Ireland,55.20739,-6.63803,coastal,name,DAERA
+UKGBNIPA3_20019,Portrush Mill,Northern Ireland,55.20185,-6.66027,coastal,name,DAERA
+UKGBNIPA3_20023,Portrush Whiterocks,Northern Ireland,55.20805,-6.61487,coastal,name,DAERA
+UKGBNIPA3_20025,Portstewart,Northern Ireland,55.17011,-6.74775,coastal,name,DAERA
+Rea's Wood,Rea's Wood,Northern Ireland,54.71307,-6.23807,coastal,name,DAERA
+UKGBNIPA3_20020,Tyrella,Northern Ireland,54.25078,-5.74014,coastal,name,DAERA
+Warrenpoint,Warrenpoint,Northern Ireland,54.09795,-6.24743,coastal,name,DAERA
+UKGBNIPA3_20005,Waterfoot,Northern Ireland,55.06055,-6.05246,coastal,name,DAERA
