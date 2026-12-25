@@ -29,6 +29,7 @@ import math
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -42,6 +43,10 @@ EA_URL = "https://environment.data.gov.uk/doc/bathing-water.json"
 NRW_URL = ("https://datamap.gov.wales/geoserver/ows?service=WFS&version=1.0.0&request=GetFeature"
            "&typename=geonode%3Anrw_bathing_waters&outputFormat=json&srsName=EPSG%3A4326")
 SEPA_URL = "https://map.sepa.org.uk/server/rest/services/Open/Environmental_Monitoring/MapServer"
+# Fallback for England if the EA API refuses us (it rate-limits shared GitHub
+# runner addresses): the EA's ArcGIS copy (designations as of its last update).
+EA_ARCGIS_URL = ("https://services3.arcgis.com/Bb8lfThdhugyc4G3/ArcGIS/rest/services/"
+                 "Current_Bathing_Water_Status_England/FeatureServer/0")
 DAERA_URL = ("https://services-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/"
              "BathingWatersDirectiveProtectedAreas/FeatureServer/0")
 
@@ -56,14 +61,21 @@ SOURCE_NAME = {
     "Northern Ireland": "DAERA",
 }
 
-INLAND_WORDS = re.compile(
-    r"\b(river|lake|loch|llyn|reservoir|mere|water park|mill stream|lido|pond|tarn|"
-    r"quarry|canal|weir|lough|broads?)\b", re.I)
-# Coastal names that contain an inland word but are sea beaches.
+# Guessing coastal/inland from the name, where the source doesn't say.
+# Strong words mean inland even with "bay"/"beach" in the name (lake shores
+# have beaches too); weak words (lake, loch, lough, broad) can be sea names
+# (sea lochs, Belfast Lough, Lake on the Isle of Wight), so they only count
+# without a coastal word. Big freshwater lochs/loughs are listed by name.
+STRONG_INLAND = re.compile(
+    r"\b(river|reservoir|llyn|mere|water ?park|lido|quarry|canal|mill stream|tarn|pond|weir)\b", re.I)
+WEAK_INLAND = re.compile(r"\b(lakes?|loch|broads?)\b", re.I)
+FRESHWATER_LOCHS = re.compile(
+    r"\b(loch (lomond|morlich|ness|tay|earn|insh|venachar|katrine|awe)|lochore|lough (neagh|erne)|"
+    r"windermere|ullswater|coniston|derwentwater|buttermere|grasmere|bassenthwaite)\b", re.I)
 COASTAL_HINTS = re.compile(r"\b(beach|bay|sands?|strand|harbour|links|point|head)\b", re.I)
 
 
-def get_json(url, params=None, tries=3):
+def get_json(url, params=None, tries=4):
     if params:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
     last = None
@@ -72,9 +84,21 @@ def get_json(url, params=None, tries=3):
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            last = e
+            wait = 5 * (attempt + 1)
+            if e.code == 429:      # rate limited: honour Retry-After (capped), else back off longer
+                try:
+                    wait = min(90, max(wait, int(e.headers.get("Retry-After") or 0)))
+                except ValueError:
+                    wait = 30
+                wait = max(wait, 20 * (attempt + 1))
+            elif e.code < 500:
+                break              # 4xx other than 429: retrying won't help
+            time.sleep(wait)
         except Exception as e:     # network or bad JSON: retry, then give up
             last = e
-            time.sleep(3 * (attempt + 1))
+            time.sleep(5 * (attempt + 1))
     raise RuntimeError(f"{url[:100]}: {last}")
 
 
@@ -161,7 +185,10 @@ def water_type(name, data_hint=None):
             return "coastal", "data"
         if any(w in h for w in ("inland", "river", "lake", "freshwater", "loch", "fresh")):
             return "inland", "data"
-    if INLAND_WORDS.search(name or "") and not COASTAL_HINTS.search(name or ""):
+    name = name or ""
+    if STRONG_INLAND.search(name) or FRESHWATER_LOCHS.search(name):
+        return "inland", "name"
+    if WEAK_INLAND.search(name) and not COASTAL_HINTS.search(name):
         return "inland", "name"
     return "coastal", "name"
 
@@ -212,6 +239,24 @@ def parse_ea(items):
     return out
 
 
+def parse_ea_arcgis(features):
+    out = []
+    for f in features:
+        a = f.get("attributes") or {}
+        name = text(pick(a, "BW_NAME", "bathing_water_name", "NAME", "Name", "SITE_NAME", "LABEL"))
+        id_ = text(pick(a, "EUBWID", "EU_BW_ID", "BWID", "BW_ID", "eubwidNotation", "ID"))
+        c = esri_centroid(f.get("geometry"))
+        if not c and num(pick(a, "LONG", "LON", "LONGITUDE")) is not None:
+            c = num(pick(a, "LONG", "LON", "LONGITUDE")), num(pick(a, "LAT", "LATITUDE"))
+        if c and name:
+            r = row(id_ or name, name, "England", c[0], c[1],
+                    text(pick(a, "BW_TYPE", "TYPE", "WATER_TYPE", "WATERTYPE")))
+            if r:
+                r["source"] = "Environment Agency (ArcGIS copy)"
+                out.append(r)
+    return out
+
+
 # ---------- Wales (NRW WFS GeoJSON) ----------
 
 def parse_geojson(data, nation, id_keys, name_keys, type_keys=()):
@@ -232,7 +277,7 @@ def parse_geojson(data, nation, id_keys, name_keys, type_keys=()):
 
 NAME_KEYS = ("bw_name", "bathing_water_name", "bathingwatername", "name", "site_name",
              "sitename", "description", "bwname", "bw_name_en", "name_en", "label")
-ID_KEYS = ("eubwid", "bw_id", "bwid", "eu_bw_id", "eubwidnotation", "site_id", "siteid",
+ID_KEYS = ("bathing_water_id", "eubwid", "bw_id", "bwid", "eu_bw_id", "eubwidnotation", "site_id", "siteid",
            "bathing_water_id", "id_code", "code", "id")
 TYPE_KEYS = ("bw_type", "type", "water_type", "watertype", "category", "bathingwatertype")
 
@@ -301,13 +346,27 @@ def parse_sepa(points, polygons):
     return out
 
 
-def parse_daera(features):
+def nice_name(name):
+    """DAERA names are upper case: 'PORTRUSH WHITEROCKS' -> 'Portrush Whiterocks'."""
+    if name and name.isupper():
+        name = re.sub(r"[A-Za-z]+('[A-Za-z]+)?", lambda m: m.group(0).capitalize(), name.lower())
+    return name
+
+
+def parse_daera(features, now_ms=None):
+    now_ms = now_ms if now_ms is not None else time.time() * 1000
     out = []
     for f in features:
         a = f.get("attributes") or {}
-        name = text(pick(a, *NAME_KEYS))
-        id_ = text(pick(a, *ID_KEYS)) or name
-        c = esri_centroid(f.get("geometry"))
+        end = num(pick(a, "END_LIFESP", "END_LIFE"))
+        if end is not None and end < now_ms:
+            continue                # de-designated
+        name = nice_name(text(pick(a, "Name", *NAME_KEYS)))
+        id_ = text(pick(a, "PA_CD", "MS_CD", *ID_KEYS)) or name
+        c = None
+        if num(pick(a, "centroidX")) is not None and num(pick(a, "centroidY")) is not None:
+            c = num(pick(a, "centroidX")), num(pick(a, "centroidY"))
+        c = c or esri_centroid(f.get("geometry"))
         if c and name:
             r = row(id_, name, "Northern Ireland", c[0], c[1], text(pick(a, *TYPE_KEYS)))
             if r:
@@ -319,7 +378,11 @@ def parse_daera(features):
 
 def fetch_nation(nation, fetch=get_json):
     if nation == "England":
-        return parse_ea(ea_items(fetch))
+        try:
+            return parse_ea(ea_items(fetch))
+        except Exception as e:
+            print(f"England: EA API failed ({e}); trying the EA ArcGIS copy", file=sys.stderr)
+            return parse_ea_arcgis(arcgis_features(EA_ARCGIS_URL, fetch))
     if nation == "Wales":
         return parse_nrw(fetch(NRW_URL))
     if nation == "Scotland":
@@ -384,7 +447,7 @@ def inspect():
         ("Scotland polygons first (no geometry)", lambda: get_json(SEPA_URL + "/2/query", {"where": "1=1", "outFields": "*", "returnGeometry": "false", "f": "json", "resultRecordCount": 2})["features"]),
         ("NI (DAERA) layer info", lambda: {k: v for k, v in get_json(DAERA_URL, {"f": "json"}).items() if k in ("name", "fields", "geometryType", "copyrightText", "maxRecordCount")}),
         ("NI (DAERA) first (no geometry)", lambda: get_json(DAERA_URL + "/query", {"where": "1=1", "outFields": "*", "returnGeometry": "false", "f": "json", "resultRecordCount": 2})["features"]),
-        ("SEPA copyright", lambda: {k: v for k, v in get_json(SEPA_URL, {"f": "json"}).items() if k in ("copyrightText", "serviceDescription")}),
+        ("England ArcGIS copy (fallback) first", lambda: get_json(EA_ARCGIS_URL + "/query", {"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json", "resultRecordCount": 1})["features"]),
     ]:
         try:
             show(label, fn())
