@@ -29,7 +29,18 @@ jobs:
           python-version: "3.12"
       - name: Inspect sources
         if: ${{ github.event.inputs.inspect == 'true' }}
-        run: python -u spots/bathing_waters.py --inspect
+        run: |
+          python -u spots/bathing_waters.py --inspect
+          echo "--- EA endpoint probe (HTTP status) ---"
+          for u in "https://environment.data.gov.uk/doc/bathing-water.json?_pageSize=5" \
+                   "https://environment.data.gov.uk/doc/bathing-water.csv?_pageSize=5" \
+                   "https://environment.data.gov.uk/id/bathing-water/ukj3400-15300.json" \
+                   "https://environment.data.gov.uk/bwq/profiles/" ; do
+            for ua in "sewage-risk-forecast/0.1" "Mozilla/5.0"; do
+              echo "$(curl -s -o /tmp/r -w '%{http_code}' -A "$ua" "$u") [$ua] $u :: $(head -c 150 /tmp/r | tr '\n' ' ')"
+            done
+            sleep 3
+          done
       - name: Build list
         if: ${{ github.event.inputs.inspect != 'true' }}
         run: python -u spots/bathing_waters.py
