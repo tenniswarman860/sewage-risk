@@ -4,3 +4,4 @@ __pycache__/
 analysis/out/
 site/data/*.tmp
 site/prototype/out/
+site/.cache/

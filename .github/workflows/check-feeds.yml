@@ -25,3 +25,7 @@ jobs:
           python site/build_latest.py
           python -c "import json; d=json.load(open('site/data/latest.json')); print(json.dumps({k: d[k] for k in ('generated','data_as_of','feeds_failed')})); [print(s['level'], s['name'], s['rain'], 'hourly' if s['hourly'] else 'NO HOURLY', [o['level'] for o in s['outlook']], s['reasons']) for s in d['spots']]"
           echo "LATEST_JSON_BEGIN"; cat site/data/latest.json; echo "LATEST_JSON_END"
+      - name: Build bathing water data once (not committed)
+        run: |
+          python site/build_bathing.py
+          python -c "import json, collections; d=json.load(open('site/data/bathing.json')); print(json.dumps({k: d[k] for k in ('generated','data_as_of','feeds_failed','days')})); print(collections.Counter((s['nation'], s['level']) for s in d['sites'])); print('no rain:', sum(1 for s in d['sites'] if s['rain'] is None)); [print(s) for s in d['sites'][:5]]"

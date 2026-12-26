@@ -36,6 +36,8 @@ jobs:
             python logger.py || echo "Logger failed this hour"
             # Website data (site/data/latest.json); never blocks the log
             timeout 300 python site/build_latest.py || echo "latest.json not updated this hour"
+            # Official bathing waters (site/data/bathing.json); rain refreshed every ~3 h
+            timeout 600 python site/build_bathing.py || echo "bathing.json not updated this hour"
             git add data
             git add site/data 2>/dev/null || true
             if ! git diff --cached --quiet; then
