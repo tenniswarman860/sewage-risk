@@ -125,6 +125,7 @@ class PrototypeBuild(unittest.TestCase):
             self.assertNotIn("__DATA__", html)
             self.assertNotIn("__LAND__", html)
             self.assertIn("not a safety guarantee", html)
+            self.assertNotIn("__BATHING__", html)
 
 
 if __name__ == "__main__":

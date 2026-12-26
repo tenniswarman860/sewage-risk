@@ -35,7 +35,7 @@ header nav a:hover{opacity:1;text-decoration:underline}
 </style>
 <header><div class="wrap">
   <a class="logo" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 15c3-3 5-3 8 0s5 3 8 0 5-3 6-1" fill="none" stroke="#7fd3e6" stroke-width="2.6" stroke-linecap="round"/><path d="M2 21c3-3 5-3 8 0s5 3 8 0 5-3 6-1" fill="none" stroke="#e9b824" stroke-width="2.6" stroke-linecap="round"/><circle cx="17" cy="7" r="3.2" fill="#e9b824"/></svg>Sewage risk forecast</a>
-  <nav><a href="#map">Map</a><a href="#spots">Spots</a><a href="#about">How it works</a></nav>
+  <nav><a href="#map">Map</a><a href="#spots">Spots</a><a href="#uk">All UK</a><a href="#about">How it works</a></nav>
 </div></header>
 
 <style>
@@ -117,6 +117,46 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 </div></section>
 
 <style>
+.uk h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:8px}
+.uk .sub2{color:var(--mute);max-width:70ch;margin:0 0 16px}
+.ukgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px;align-items:start}
+@media(max-width:860px){.ukgrid{grid-template-columns:minmax(0,1fr)}}
+.ukmap{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.ukmap svg{display:block;width:100%;height:auto;max-height:640px}
+.ukmap circle{cursor:pointer}
+.nations{display:grid;gap:6px;margin-top:12px;font-size:14px}
+.nations div{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.nations b{min-width:9.5em}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.filters input,.filters select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+.filters input{flex:1 1 200px}
+.mini{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:2px;vertical-align:-2px}
+.uk td .b{font-size:12px;padding:2px 8px;white-space:nowrap}
+.uk tr.on td{background:light-dark(#eef6f8,#15303a)}
+.more{margin-top:12px;background:none;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:8px 16px;min-height:44px}
+.uk td .why{display:block;font-size:13px;color:var(--mute)}
+@media(max-width:560px){.uk td .why{display:none}.uk th:nth-child(5),.uk td:nth-child(5){display:none}}
+</style>
+<section class="band uk" id="uk" hidden><div class="wrap">
+  <h2>Every official bathing water in the UK</h2>
+  <p class="sub2" id="uksub"></p>
+  <div class="ukgrid">
+    <div class="ukmap"><svg id="uksvg" role="img" aria-label="Dot map of UK bathing waters coloured by risk"></svg>
+      <div class="nations" id="uknations"></div></div>
+    <div>
+      <div class="filters">
+        <input id="ukq" type="search" placeholder="Search a beach, lake or river" aria-label="Search bathing waters">
+        <select id="ukn" aria-label="Nation"><option value="">All nations</option></select>
+        <select id="ukl" aria-label="Risk level"><option value="">All levels</option></select>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Bathing water</th><th>Now</th><th>Next 3 days</th><th class="n">Rain next 24 h</th><th class="n">Overflows ≤3 km</th></tr></thead><tbody id="ukrows"></tbody></table></div>
+      <button type="button" class="more" id="ukmore" hidden>Show more</button>
+      <p class="note">Experimental, same rules as the spots above. Wales and Northern Ireland have no live overflow data yet, so they show as unknown unless heavy rain is forecast. Rain is shared across a ~10 km grid. Overflows upstream on rivers aren't counted yet.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
 .about{background:var(--sea);color:var(--foam)}
 .about h2{font-size:clamp(28px,3.6vw,40px);color:#fff;margin-bottom:18px}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
@@ -137,12 +177,13 @@ footer a{color:inherit}
   </div>
   <p class="warn"><b>A risk guide, not a safety guarantee.</b> Monitor data shows when an overflow is triggered, not measured water quality. Rivers and tides carry pollution further than 3 km, and offline monitors leave gaps. If in doubt, stay out, especially after heavy rain.</p>
 </div></section>
-<footer>Overflow data: Southern Water via the National Storm Overflow Hub. Unknown (grey) means a nearby monitor is offline or data is missing: never read it as safe. Rain: Open-Meteo (CC BY 4.0). Coastline: © OpenStreetMap contributors (ODbL), via geo-maps. Prototype, not for public use.</footer>
+<footer>Overflow data: water company feeds via the National Storm Overflow Hub (England) and Scottish Water. Bathing water list: Environment Agency, Natural Resources Wales, SEPA and DAERA (Open Government Licence). Unknown (grey) means a nearby monitor is offline or data is missing: never read it as safe. Rain: Open-Meteo (CC BY 4.0). Coastline: © OpenStreetMap contributors (ODbL), via geo-maps. Prototype, not for public use.</footer>
 
 <script>
 {
 const DATA = __DATA__;
 const LAND = __LAND__;
+const BATH = __BATHING__;
 const ORDER = ["HIGH","ELEVATED","WATCH","UNKNOWN","LOW"];
 const COL = {LOW:"#2e9d74",WATCH:"#e9b824",ELEVATED:"#ee7a2b",HIGH:"#dd3b33",UNKNOWN:"#c3d0d4"};
 const WORD = {LOW:"Low risk",WATCH:"Watch",ELEVATED:"Elevated",HIGH:"High risk",UNKNOWN:"Unknown"};
@@ -277,6 +318,46 @@ function pick(name, setHash){
   if (setHash) history.replaceState(null, "", "#"+slug(name));
 }
 function fromHash(){ const s = spots.find(x=>"#"+slug(x.name)===location.hash); if (s) pick(s.name, false); }
+/* all UK bathing waters */
+if (BATH && BATH.sites && BATH.sites.length){
+  const sec = document.getElementById("uk"); sec.hidden = false;
+  const all = BATH.sites.slice().sort((a,b)=>ORDER.indexOf(a.level)-ORDER.indexOf(b.level) || a.name.localeCompare(b.name));
+  const nations = ["England","Scotland","Wales","Northern Ireland"].filter(n=>all.some(s=>s.nation===n));
+  const cnt = (arr,l) => arr.filter(s=>s.level===l).length;
+  const ahead = all.filter(s=>s.live && s.outlook.slice(1).some(l=>l==="WATCH"||l==="ELEVATED")).length;
+  document.getElementById("uksub").textContent = `${all.length} designated bathing waters, checked against storm overflow monitors and rain at ${fmtT(new Date(BATH.data_as_of||BATH.generated))}. ` +
+    `${cnt(all,"HIGH")} have an overflow spilling within 3 km right now` + (ahead ? `; rain over the next 3 days could raise the risk at ${ahead} more in England and Scotland.` : ".");
+  document.getElementById("uknations").innerHTML = nations.map(n=>{ const a = all.filter(s=>s.nation===n);
+    return `<div><b>${esc(n)} (${a.length})</b>${ORDER.filter(l=>cnt(a,l)).map(l=>`<span class="b ${l}">${cnt(a,l)} ${WORD[l].toLowerCase()}</span>`).join(" ")}</div>`; }).join("");
+  const sn = document.getElementById("ukn"), sl = document.getElementById("ukl"), q = document.getElementById("ukq"), more = document.getElementById("ukmore");
+  sn.innerHTML += nations.map(n=>`<option>${esc(n)}</option>`).join("");
+  sl.innerHTML += ORDER.map(l=>`<option value="${l}">${WORD[l]}</option>`).join("");
+  let limit = 20, sel = null;
+  const days = BATH.days || [];
+  function rows(){
+    const t = q.value.trim().toLowerCase();
+    const f = all.filter(s=>(!sn.value||s.nation===sn.value)&&(!sl.value||s.level===sl.value)&&(!t||s.name.toLowerCase().includes(t)));
+    document.getElementById("ukrows").innerHTML = f.slice(0,limit).map(s=>`<tr data-id="${esc(s.id)}" class="${s.id===sel?"on":""}">
+      <td><b>${esc(s.name)}</b> <span class="note">${esc(s.nation)}${s.type==="inland"?" · inland":""}</span>${s.reasons&&s.level!=="LOW"?`<span class="why">${esc(s.reasons[0])}</span>`:""}</td>
+      <td><span class="b ${s.level}">${WORD[s.level]}</span></td>
+      <td>${s.outlook.slice(1).map((l,i)=>`<span class="mini" style="background:${COL[l]}" title="${esc(days[i+1]?fmtD(days[i+1]):"")}: ${WORD[l]}"></span>`).join("")||"–"}</td>
+      <td class="n">${s.rain?s.rain[1]+" mm":"–"}</td><td class="n">${s.live?s.overflows:"no data"}</td></tr>`).join("") ||
+      `<tr><td colspan="5" class="note">No bathing waters match.</td></tr>`;
+    more.hidden = f.length <= limit; more.textContent = `Show more (${f.length-limit} left)`;
+  }
+  [q,sn,sl].forEach(el=>el.addEventListener("input",()=>{ limit = 20; rows(); }));
+  more.onclick = () => { limit += 80; rows(); };
+  const us = document.getElementById("uksvg");
+  const la = all.map(s=>s.lat), lo = all.map(s=>s.lon);
+  const B2 = {s:Math.min(...la)-.3,n:Math.max(...la)+.3,w:Math.min(...lo)-.3,e:Math.max(...lo)+.3}, K2 = Math.cos(55*Math.PI/180);
+  const W2 = 400, sc2 = W2/((B2.e-B2.w)*K2), H2 = Math.round((B2.n-B2.s)*sc2);
+  us.setAttribute("viewBox",`0 0 ${W2} ${H2}`);
+  const draw = () => { us.innerHTML = all.slice().reverse().map(s=>`<circle data-id="${esc(s.id)}" cx="${((s.lon-B2.w)*K2*sc2).toFixed(1)}" cy="${((B2.n-s.lat)*sc2).toFixed(1)}" r="${s.id===sel?6:3.4}" fill="${COL[s.level]}" stroke="${s.id===sel?"#10232b":"rgba(16,35,43,.35)"}" stroke-width="${s.id===sel?2:.6}"><title>${esc(s.name)}: ${WORD[s.level]}</title></circle>`).join(""); };
+  const choose = id => { sel = id; const s = all.find(x=>x.id===id); q.value = s ? s.name : ""; sn.value = ""; sl.value = ""; limit = 20; rows(); draw(); };
+  us.addEventListener("click", e => { const c = e.target.closest("circle"); if (c) choose(c.dataset.id); });
+  document.getElementById("ukrows").addEventListener("click", e => { const r = e.target.closest("tr[data-id]"); if (r) { sel = r.dataset.id; rows(); draw(); } });
+  rows(); draw();
+}
 addEventListener("hashchange", fromHash);
 pick(cur, false); fromHash();
 }
