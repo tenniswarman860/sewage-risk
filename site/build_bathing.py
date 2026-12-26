@@ -121,12 +121,19 @@ def refresh(cells, cache, now, fetch=sr.fetch_json, pause=PAUSE_S, log=print):
     for k in range(0, len(due), BATCH):
         batch = due[k:k + BATCH]
         centres = [cell_centre(c) for c in batch]
+        params = {"latitude": ",".join(f"{a:.4f}" for a, _ in centres),
+                  "longitude": ",".join(f"{b:.4f}" for _, b in centres),
+                  "hourly": "precipitation", "past_days": 2, "forecast_days": bl.OUTLOOK_DAYS + 1,
+                  "timezone": "UTC"}
         try:
-            data = fetch(bl.FORECAST_API, {
-                "latitude": ",".join(f"{a:.4f}" for a, _ in centres),
-                "longitude": ",".join(f"{b:.4f}" for _, b in centres),
-                "hourly": "precipitation", "past_days": 2, "forecast_days": bl.OUTLOOK_DAYS + 1,
-                "timezone": "UTC"})
+            try:
+                data = fetch(bl.FORECAST_API, params)
+            except Exception as e:          # one retry for timeouts and the like, not rate limits
+                if "429" in str(e) or "limit" in str(e).lower():
+                    raise
+                if pause:
+                    time.sleep(pause * 3)
+                data = fetch(bl.FORECAST_API, params)
             if isinstance(data, dict):
                 data = [data]
             if len(data) != len(batch):

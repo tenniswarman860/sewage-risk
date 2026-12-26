@@ -123,6 +123,13 @@ class Bathing(unittest.TestCase):
         bb.refresh({sites[0]["cell"]}, cache, t, fetch=fake_api(fail="timed out"), pause=0, log=lambda *_: None)
         self.assertEqual(cache, {})                                       # over MAX_AGE_H: dropped
 
+    def test_timeout_retried_once_rate_limit_not(self):
+        cell = bb.load_sites([site("A")])[0]["cell"]
+        for err, want in (("timed out", 2), ("HTTP Error 429: Too Many Requests", 1)):
+            calls = []
+            bb.refresh({cell}, {}, NOW, fetch=fake_api(calls=calls, fail=err), pause=0, log=lambda *_: None)
+            self.assertEqual(len(calls), want)
+
     def test_write_one_site_per_line(self):
         d = self.doc([site("A"), site("B", "Scotland", 56, -3)], [])
         with tempfile.TemporaryDirectory() as tmp:
