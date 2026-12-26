@@ -29,3 +29,4 @@ jobs:
         run: |
           python site/build_bathing.py
           python -c "import json, collections; d=json.load(open('site/data/bathing.json')); print(json.dumps({k: d[k] for k in ('generated','data_as_of','feeds_failed','days')})); print(collections.Counter((s['nation'], s['level']) for s in d['sites'])); print('no rain:', sum(1 for s in d['sites'] if s['rain'] is None)); [print(s) for s in d['sites'][:5]]"
+          echo "BATHING_JSON_BEGIN"; cat site/data/bathing.json; echo "BATHING_JSON_END"
