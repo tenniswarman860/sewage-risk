@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sewage risk forecast</title>
+<meta name="description" content="Sewage spill risk forecast for swimming and surf spots: today and the next 3 days, from live storm overflow monitors and rain forecasts.">
+<meta name="claude:search" content="A sewage risk forecast website for swimming and surf spots on the Chichester and West Sussex coast, plus every official UK bathing water. It leads with a forecast grid for today and the next three days, then a map of spots and storm overflows, a detail panel per spot with reasons, nearby overflows and a 96-hour rainfall chart, and a searchable UK table with a dot map. Deep sea-blue design with traffic-light risk badges, like a surf or weather forecast app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<!--LEAFLET--><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><script src="vendor/leaflet/leaflet.js"></script><!--/LEAFLET-->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f8,#0a1418);--card:light-dark(#fff,#11222a);--ink:light-dark(#10232b,#e6eef0);--mute:light-dark(#5b6d73,#93a6ac);--line:light-dark(#dbe3e5,#20363f);--sea:#0b3d4f;--sea2:#0f5068;--foam:#e8f4f6;--low:#2e9d74;--watch:#e9b824;--elev:#ee7a2b;--high:#dd3b33;--unk:#c3d0d4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--watch);outline-offset:2px}
+.b{display:inline-block;font-weight:600;font-size:13px;padding:3px 10px;border-radius:99px;color:#10232b;white-space:nowrap}
+.b.UNKNOWN{background:var(--unk);color:#10232b}.b.LOW{background:var(--low);color:#fff}.b.WATCH{background:var(--watch)}.b.ELEVATED{background:var(--elev)}.b.HIGH{background:var(--high);color:#fff}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--sea);color:var(--foam);padding-inline:max(5vw,16px)}
+header .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-height:60px}
+.logo{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:22px;color:#fff;text-decoration:none;display:flex;align-items:center;gap:8px}
+header nav{margin-left:auto;display:flex;gap:18px;flex-wrap:wrap}
+header nav a{color:var(--foam);text-decoration:none;font-size:15px;opacity:.85}
+header nav a:hover{opacity:1;text-decoration:underline}
+
+.hero{background:var(--sea);color:var(--foam);padding-top:8px}
+.hero h1{font-size:clamp(32px,4.6vw,52px);color:#fff;max-width:24ch}
+.hero .sub{margin:12px 0 0;max-width:66ch;color:#bfdbe2}
+.tag{display:inline-block;margin-top:14px;font-size:13px;color:#bfdbe2;border:1px solid #2b6478;border-radius:6px;padding:4px 10px}
+.tag.stale{border-color:var(--watch);color:#fff;background:#5a4a12}
+.err{background:#5a1f1b;color:#fff;border-radius:10px;padding:14px 16px;margin-top:16px}
+
+/* forecast grid: the first thing on the page */
+.fc{margin-top:22px;background:var(--sea2);border-radius:14px;padding:6px;overflow-x:auto}
+.fc table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:4px;color:var(--foam);min-width:520px}
+.fc th:first-child{width:28%}
+.fc th{font-weight:600;font-size:14px;color:#cfe3e8;text-align:center;padding:4px}
+.fc th:first-child{text-align:left}
+.fc td{padding:0}
+.fc .sp{width:100%;text-align:left;background:none;border:0;color:#fff;font-weight:600;padding:8px;border-radius:8px;min-height:44px}
+.fc .sp:hover,.fc tr.on .sp{background:#0b3d4f}
+.fc .sp small{display:block;font-weight:400;color:#bfdbe2;font-size:12px}
+.fc .cell{display:block;text-align:center;border-radius:8px;padding:6px 4px;font-weight:600;font-size:14px;color:#10232b;line-height:1.2}
+.fc .cell small{display:block;font-weight:400;font-size:12px;opacity:.85}
+.cell.LOW{background:var(--low);color:#fff}.cell.WATCH{background:var(--watch)}.cell.ELEVATED{background:var(--elev)}.cell.HIGH{background:var(--high);color:#fff}.cell.UNKNOWN{background:var(--unk)}
+.fc .sm{display:none}
+@media(max-width:600px){.fc{padding:4px}.fc table{min-width:0;border-spacing:3px}.fc th:first-child{width:30%}.fc .lg{display:none}.fc .sm{display:inline}
+  .fc .sp{padding:6px 4px;font-size:14px}.fc .cell{font-size:12px;padding:5px 2px}.fc .cell small{font-size:11px}.fc th{font-size:13px;padding:2px}}
+.fc .key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#cfe3e8;padding:6px 8px 4px}
+
+.mapbox{margin-top:16px;background:#0d4a60;border-radius:14px;padding:10px;position:relative}
+#lmap{height:min(440px,60vh);border-radius:8px}
+#mapsvg{display:block;width:100%;height:auto}
+#mapsvg .spot{cursor:pointer}
+#mapsvg text{font-family:"Instrument Sans",sans-serif}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#bfdbe2;padding:6px 6px 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.leaflet-container{font:inherit}
+
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.list h2,.detail h2{font-size:30px;margin-bottom:12px}
+.list ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list button{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:12px 14px;min-height:56px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.list button[aria-pressed=true]{border-color:var(--sea2);box-shadow:inset 4px 0 0 var(--sea2)}
+.list .nm{font-weight:600}
+.list .rn{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.mini{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:2px;vertical-align:-2px}
+.mini.LOW{background:var(--low)}.mini.WATCH{background:var(--watch)}.mini.ELEVATED{background:var(--elev)}.mini.HIGH{background:var(--high)}.mini.UNKNOWN{background:var(--unk)}
+.star{color:var(--watch)}
+.detail{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px)}
+.dhead{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.dhead h2{margin:0;flex:1 1 220px}
+.save{background:none;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:8px 14px;min-height:44px}
+.save[aria-pressed=true]{background:var(--watch);color:#10232b;border-color:var(--watch)}
+.outlook{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 4px}
+.outlook div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.outlook div:first-child{border-width:2px;border-color:var(--sea2)}
+.outlook .d{display:block;font-weight:600;margin-bottom:6px}
+.outlook .mm{display:block;font-size:13px;color:var(--mute);margin-top:6px}
+@media(max-width:420px){.outlook{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.reasons{margin:8px 0 0;padding-left:20px}
+.reasons li{margin:4px 0}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 8px}
+.figs div{border-top:3px solid var(--sea2);padding-top:6px}
+.figs strong{display:block;font-family:"Sofia Sans Condensed",sans-serif;font-size:30px;line-height:1}
+.figs span{font-size:13px;color:var(--mute)}
+h3{font-size:22px;margin:24px 0 8px}
+#rain{width:100%;height:150px;display:block}
+.scroll{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+.t th,.t td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.t th{font-size:13px;color:var(--mute);font-weight:500}
+.t td.n,.t th.n{text-align:right;font-variant-numeric:tabular-nums}
+.flag{display:block;font-size:13px;color:var(--mute)}
+.hist{border:1px dashed var(--line);border-radius:10px;padding:14px;color:var(--mute);font-size:15px}
+
+.uk h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:8px}
+.uk .sub2{color:var(--mute);max-width:70ch;margin:0 0 16px}
+.ukgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;align-items:start}
+@media(max-width:860px){.ukgrid{grid-template-columns:minmax(0,1fr)}}
+.ukmap{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+#ukl{height:min(640px,75vh);border-radius:8px}
+#uksvg{display:block;width:100%;height:auto;max-height:640px}
+#uksvg circle{cursor:pointer}
+.nations{display:grid;gap:6px;margin-top:12px;font-size:14px}
+.nations div{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.nations b{min-width:9.5em}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.filters input,.filters select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+.filters input{flex:1 1 200px}
+.uk td .b{font-size:12px;padding:2px 8px}
+.uk tr.on td{background:light-dark(#eef6f8,#15303a)}
+.uk tbody tr{cursor:pointer}
+.more{margin-top:12px;background:none;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:8px 16px;min-height:44px}
+.uk td .why{display:block;font-size:13px;color:var(--mute)}
+@media(max-width:560px){.uk td .why{display:none}.uk th:nth-child(5),.uk td:nth-child(5){display:none}}
+
+.about{background:var(--sea);color:var(--foam)}
+.about h2{font-size:clamp(28px,3.6vw,40px);color:#fff;margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.steps div{background:var(--sea2);border-radius:12px;padding:16px}
+.steps h3{color:#fff;margin:0 0 6px;font-size:21px}
+.steps p{margin:0;color:#cfe3e8;font-size:15px}
+.warn{margin-top:22px;background:#082f3d;border-left:4px solid var(--watch);padding:14px 16px;border-radius:6px;max-width:80ch}
+footer{font-size:13px;color:var(--mute);padding:20px max(5vw,16px)}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 15c3-3 5-3 8 0s5 3 8 0 5-3 6-1" fill="none" stroke="#7fd3e6" stroke-width="2.6" stroke-linecap="round"/><path d="M2 21c3-3 5-3 8 0s5 3 8 0 5-3 6-1" fill="none" stroke="#e9b824" stroke-width="2.6" stroke-linecap="round"/><circle cx="17" cy="7" r="3.2" fill="#e9b824"/></svg>Sewage risk forecast</a>
+  <nav><a href="#forecast">Forecast</a><a href="#spots">Spots</a><a href="#uk">All UK</a><a href="#about">How it works</a></nav>
+</div></header>
+
+<section class="hero band" id="top"><div class="wrap">
+  <h1 id="headline">Sewage risk forecast</h1>
+  <p class="sub" id="subline">Loading the latest overflow and rain data…</p>
+  <span class="tag" id="tag" hidden></span>
+  <div id="error" class="err" role="alert" hidden></div>
+  <div class="fc" id="forecast" hidden>
+    <table aria-label="Risk forecast per spot: today and the next 3 days"><thead id="fchead"></thead><tbody id="fcbody"></tbody></table>
+    <div class="key"><span>Experimental outlook from forecast rain and recent spills nearby. Not yet validated: we're testing how well rain predicts spills.</span></div>
+  </div>
+  <div class="mapbox" id="map" hidden aria-label="Map of spots and storm overflows">
+    <div id="lmap" hidden></div>
+    <svg id="mapsvg" role="img" aria-label="Spots and storm overflows plotted to scale" hidden></svg>
+    <div class="legend">
+      <span><i style="background:#dd3b33"></i>Overflow spilling now</span>
+      <span><i style="background:#ee7a2b"></i>Spilled in last 48 h</span>
+      <span><i style="background:#10232b;box-shadow:0 0 0 1px #fff"></i>Spilled in last 30 days</span>
+      <span><i style="background:#8fa7ad"></i>Older or no record</span>
+      <span id="mapcredit"></span>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="spots" hidden><div class="wrap main">
+  <div class="list">
+    <h2>Spots</h2>
+    <ul id="list"></ul>
+    <p class="note">Saved spots are kept in this browser only. In the app, saved spots will get alerts.</p>
+  </div>
+  <article class="detail" id="detail" aria-live="polite"></article>
+</div></section>
+
+<section class="band uk" id="uk" hidden><div class="wrap">
+  <h2>Every official bathing water in the UK</h2>
+  <p class="sub2" id="uksub"></p>
+  <div class="ukgrid">
+    <div class="ukmap"><div id="ukl" hidden></div><svg id="uksvg" role="img" aria-label="Dot map of UK bathing waters coloured by risk" hidden></svg>
+      <div class="nations" id="uknations"></div></div>
+    <div>
+      <div class="filters">
+        <input id="ukq" type="search" placeholder="Search a beach, lake or river" aria-label="Search bathing waters">
+        <select id="ukn" aria-label="Nation"><option value="">All nations</option></select>
+        <select id="ukf" aria-label="Risk level"><option value="">All levels</option></select>
+      </div>
+      <div class="scroll"><table class="t"><thead><tr><th>Bathing water</th><th>Today</th><th>Next 3 days</th><th class="n">Rain next 24 h</th><th class="n">Overflows ≤3 km</th></tr></thead><tbody id="ukrows"></tbody></table></div>
+      <button type="button" class="more" id="ukmore" hidden>Show more</button>
+      <p class="note">Same rules as the spots above. Wales and Northern Ireland have no live overflow data yet, so they show as unknown unless heavy rain is forecast. Rain is shared across a ~10 km grid. Overflows upstream on rivers aren't counted yet.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="about band" id="about"><div class="wrap">
+  <h2>How the risk level is worked out</h2>
+  <div class="steps">
+    <div><h3>Live overflow monitors</h3><p>Storm overflows in England and Scotland have monitors. Water companies publish when each one starts and stops spilling. We check every hour.</p></div>
+    <div><h3>Distance to the spot</h3><p>Overflows within 3 km count. Spilling now: <b>high</b>. Stopped in the last 48 hours: <b>elevated</b>. Monitor offline or data missing: <b>unknown</b>, never green.</p></div>
+    <div><h3>Rain, past and forecast</h3><p>Heavy rain is what triggers spills. 10 mm or more forecast in a day near overflows that spilled recently: <b>watch</b>. 20 mm or more: <b>elevated</b>.</p></div>
+    <div><h3>Testing the forecast</h3><p>Every check is logged. We're measuring how well rain forecasts predict spills a day or two ahead, overflow by overflow, before relying on them.</p></div>
+  </div>
+  <p class="warn"><b>A risk guide, not a safety guarantee.</b> Monitor data shows when an overflow is triggered, not measured water quality. Rivers and tides carry pollution further than 3 km, and offline monitors leave gaps. If in doubt, stay out, especially after heavy rain.</p>
+</div></section>
+<footer id="footer">Overflow data: water company feeds via the National Storm Overflow Hub (England) and Scottish Water. Bathing water list: Environment Agency, Natural Resources Wales, SEPA and DAERA (Open Government Licence). Rain: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). <span id="mapsrc"></span> Unknown (grey) means a nearby monitor is offline or data is missing: never read it as safe. Preview, not for public use.</footer>
+
+<script>window.EMBED = null; /*EMBED*/</script>
+<script>
+(async () => {
+const $ = id => document.getElementById(id);
+const ORDER = ["HIGH","ELEVATED","WATCH","UNKNOWN","LOW"];
+const COL = {LOW:"#2e9d74",WATCH:"#e9b824",ELEVATED:"#ee7a2b",HIGH:"#dd3b33",UNKNOWN:"#c3d0d4"};
+const WORD = {LOW:"Low risk",WATCH:"Watch",ELEVATED:"Elevated",HIGH:"High risk",UNKNOWN:"Unknown"};
+const SHORT = {LOW:"Low",WATCH:"Watch",ELEVATED:"Elevated",HIGH:"High",UNKNOWN:"Unknown"};
+const STALE_H = 3;      // data older than this: nothing is shown green
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtT = d => d.toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Europe/London"});
+const londonDay = d => d.toLocaleDateString("en-CA",{timeZone:"Europe/London"});
+const worse = (a,b) => ORDER.indexOf(a) <= ORDER.indexOf(b) ? a : b;
+const slug = n => "spot-"+n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-+$/,"");
+
+/* ---------- data: embedded snapshot (review artifact) or live files ---------- */
+const E = window.EMBED, LIVE = !E;
+let DATA, BATH = null, LAND = null;
+try {
+  if (E) ({DATA, BATH, LAND} = E);
+  else {
+    const get = u => fetch(u, {cache:"no-cache"}).then(r => { if (!r.ok) throw new Error(u+" ("+r.status+")"); return r.json(); });
+    [DATA, BATH] = await Promise.all([get("data/latest.json"), get("data/bathing.json").catch(() => null)]);
+  }
+} catch (e) {
+  $("headline").textContent = "Sewage risk forecast";
+  $("subline").textContent = "";
+  $("error").hidden = false;
+  $("error").textContent = "The latest data couldn't be loaded, so no risk levels are shown. Please try again later. (" + e.message + ")";
+  return;
+}
+const USE_L = LIVE && !!window.L && !/[?&]map=simple/.test(location.search);
+if (!USE_L && !LAND) { try { LAND = await fetch("assets/land_chichester.json").then(r=>r.json()); } catch(e) { LAND = []; } }
+
+const ASOF = new Date(DATA.data_as_of || DATA.generated || DATA.snapshot);
+const ageH = (Date.now() - ASOF) / 36e5;
+const STALE = LIVE && ageH > STALE_H;
+const TODAY = LIVE ? londonDay(new Date()) : londonDay(ASOF);
+const dayName = iso => {
+  const d = Math.round((Date.parse(iso) - Date.parse(TODAY)) / 864e5);
+  if (d === 0) return "Today"; if (d === 1) return "Tomorrow"; if (d === -1) return "Yesterday";
+  return new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",timeZone:"Europe/London"});
+};
+const noGreen = l => l === "LOW" ? "UNKNOWN" : l;
+if (STALE) {            // the hourly update has stopped: never show green on old data
+  const why = `This data is ${Math.round(ageH)} hours old, so the current picture is unknown`;
+  for (const s of DATA.spots) { s.level = noGreen(s.level); s.reasons = [why].concat(s.reasons); (s.outlook||[]).forEach(o => o.level = noGreen(o.level)); }
+  if (BATH) for (const s of BATH.sites) { s.level = noGreen(s.level); s.reasons = [why].concat(s.reasons||[]); s.outlook = s.outlook.map(noGreen); }
+}
+/* drop outlook days that are already in the past (the file may be from yesterday) */
+for (const s of DATA.spots) s.outlook = (s.outlook||[]).filter(o => o.date >= TODAY);
+
+const spots = DATA.spots.slice().sort((a,b)=>ORDER.indexOf(a.level)-ORDER.indexOf(b.level));
+const r24 = s => s.rain ? s.rain.next24 : null;
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem("savedSpots")||"[]"); } catch(e) {}
+const store = () => { try { localStorage.setItem("savedSpots", JSON.stringify(saved)); } catch(e) {} };
+let cur = spots[0].name;
+
+/* ---------- headline: lead with the next 3 days ---------- */
+const n = l => spots.filter(s=>s.level===l).length;
+const active = DATA.overflows.filter(o=>o.status===1).length;
+const days = (spots.find(s=>s.outlook.length)||{outlook:[]}).outlook.map(o=>o.date);
+const aheadDays = days.slice(1).map((d,i) => ({d, hit: spots.filter(s => ["WATCH","ELEVATED","HIGH"].includes((s.outlook[i+1]||{}).level))}));
+const firstAhead = aheadDays.find(a => a.hit.length);
+const allUnknown = n("UNKNOWN") === spots.length;
+const pl = (k, w) => `${k} spot${k===1?"":"s"}`;
+let head;
+if (STALE || allUnknown) head = "The picture on the Chichester coast is unknown right now";
+else if (n("HIGH")) head = `Sewage is spilling near ${pl(n("HIGH"))} on the Chichester coast today`;
+else if (n("ELEVATED")) head = `Recent spills near ${pl(n("ELEVATED"))} on the Chichester coast`;
+else if (firstAhead) head = `Rain ${dayName(firstAhead.d) === "Tomorrow" ? "tomorrow" : "on " + new Date(firstAhead.d+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",timeZone:"Europe/London"})} could set off spills near ${pl(firstAhead.hit.length)}`;
+else if (n("WATCH")) head = `Rain today could set off spills near ${pl(n("WATCH"))}`;
+else head = n("LOW") === spots.length ? "Low sewage risk on the Chichester coast for the next 3 days" : "Mostly low sewage risk on the Chichester coast";
+$("headline").textContent = head;
+const maxRain = Math.max(0, ...spots.map(r24).filter(v=>v!=null));
+$("subline").textContent =
+  (STALE ? "When last checked, " : "") +
+  `${active===0?(STALE?"none":"None"):active} of ${DATA.overflows.length} monitored overflows in the area ${STALE?(active===1?"was":"were")+" spilling":(active===1?"is":"are")+" spilling now"}. ` +
+  (maxRain < 1 ? "Little or no rain is forecast in the next 24 hours." : `Up to ${maxRain} mm of rain is forecast in the next 24 hours.`) +
+  (firstAhead && /^Rain (tomorrow|on)/.test(head) ? " Heavy rain is what sets overflows off: see the forecast below."
+    : firstAhead ? " Rain later in the next 3 days could raise the risk further: see the forecast below." : "") +
+  (n("UNKNOWN") && !allUnknown ? ` ${pl(n("UNKNOWN"))} ${n("UNKNOWN")===1?"is":"are"} unknown because a nearby monitor is offline or data is missing.` : "");
+const tag = $("tag"); tag.hidden = false;
+if (!LIVE) tag.textContent = `Review snapshot of real data taken ${fmtT(ASOF)}`;
+else if (STALE) { tag.textContent = `Data last updated ${fmtT(ASOF)}: over ${STALE_H} hours ago`; tag.classList.add("stale"); }
+else tag.textContent = `Live data, updated hourly · last check ${fmtT(ASOF)}`;
+
+/* ---------- forecast grid ---------- */
+$("forecast").hidden = false;
+const wkShort = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",timeZone:"Europe/London"});
+$("fchead").innerHTML = `<tr><th scope="col">Spot</th>${days.map(d=>`<th scope="col"><span class="lg">${esc(dayName(d))}</span><span class="sm">${dayName(d)==="Today"?"Today":esc(wkShort(d))}</span></th>`).join("")}</tr>`;
+function drawGrid(){
+  $("fcbody").innerHTML = spots.map(s => `<tr class="${s.name===cur?"on":""}"><th scope="row"><button type="button" class="sp" data-n="${esc(s.name)}">${saved.includes(s.name)?'<span class="star" aria-label="saved">★</span> ':""}${esc(s.name.replace(/ \(.*\)/,""))}${s.name.includes("(")?`<small>${esc(s.name.match(/\((.*)\)/)[1])}</small>`:""}</button></th>` +
+    days.map(d => { const o = s.outlook.find(x=>x.date===d);
+      return o ? `<td><span class="cell ${o.level}">${SHORT[o.level]}<small>${o.rain_mm==null?"rain ?":o.rain_mm+" mm"}</small></span></td>` : `<td><span class="cell UNKNOWN">Unknown</span></td>`; }).join("") + `</tr>`).join("");
+}
+$("fcbody").addEventListener("click", e => { const b = e.target.closest(".sp"); if (b) { pick(b.dataset.n, true); $("spots").scrollIntoView({block:"start"}); } });
+
+/* ---------- Sussex map ---------- */
+$("map").hidden = false;
+const ovColour = o => o.status===1?"#dd3b33":(o.endedH!=null&&o.endedH<=48)?"#ee7a2b":(o.endedH!=null&&o.endedH<=720)?"#10232b":"#8fa7ad";
+const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+let drawMap;
+if (USE_L) {
+  $("lmap").hidden = false;
+  $("mapcredit").innerHTML = "Map: " + OSM + ", via Leaflet.";
+  $("mapsrc").innerHTML = "Map tiles: " + OSM + " (ODbL). Maps drawn with Leaflet.";
+  const m = L.map("lmap", {scrollWheelZoom:false});
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:18, attribution:OSM}).addTo(m);
+  m.fitBounds(L.latLngBounds(spots.map(s=>[s.lat,s.lon])).pad(0.12));
+  const ring = L.circle([0,0], {radius:(DATA.radius_km||3)*1000, color:"#10232b", weight:1.2, dashArray:"4 5", fillOpacity:.05, interactive:false}).addTo(m);
+  for (const o of DATA.overflows)
+    L.circleMarker([o.lat,o.lon], {radius:4, color:"#fff", weight:1, fillColor:ovColour(o), fillOpacity:1})
+      .bindTooltip(`${esc(o.id)}: ${esc(o.water)}<br>${o.status===1?"Spilling now":o.status===-1?"Monitor offline":"Last spill ended "+esc(ago(o.endedH))}`).addTo(m);
+  const mk = {};
+  for (const s of spots)
+    mk[s.name] = L.circleMarker([s.lat,s.lon], {radius:10, color:"#0b3d4f", weight:2, fillColor:COL[s.level], fillOpacity:1})
+      .bindTooltip(esc(s.name)+": "+WORD[s.level], {direction:"top", offset:[0,-8]}).on("click", () => pick(s.name, true)).addTo(m);
+  drawMap = () => { for (const s of spots) { const on = s.name===cur; mk[s.name].setStyle({radius:on?13:10, color:on?"#fff":"#0b3d4f", weight:on?3:2}); if (on) mk[s.name].bringToFront(); }
+    const s = spots.find(x=>x.name===cur); ring.setLatLng([s.lat,s.lon]); };
+} else {
+  const svg = $("mapsvg"); svg.removeAttribute("hidden");
+  $("mapcredit").textContent = "Coastline simplified from OpenStreetMap data.";
+  $("mapsrc").textContent = "Coastline: © OpenStreetMap contributors (ODbL), via geo-maps.";
+  const B = {w:-1.12,e:-0.47,s:50.685,n:50.875}, K = Math.cos(50.78*Math.PI/180);
+  const LBL = {"Hayling Island (Beachlands)":[0,26,"middle"],"West Wittering":[-4,-18,"end"],"East Wittering":[0,30,"middle"],"Bracklesham Bay":[8,-18,"start"],"Selsey (East Beach)":[0,30,"middle"],"Pagham":[-6,-18,"end"],"Bognor Regis":[8,-18,"start"],"Littlehampton":[0,30,"middle"]};
+  drawMap = () => {
+    const W = svg.clientWidth || 800, sc = W/((B.e-B.w)*K), H = Math.round((B.n-B.s)*sc);
+    svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    const X = lon => (lon-B.w)*K*sc, Y = lat => (B.n-lat)*sc;
+    const km = sc/111.2, sel = spots.find(s=>s.name===cur), small = W < 560;
+    let h = `<rect width="${W}" height="${H}" fill="#0d4a60"/>`;
+    h += `<path d="${LAND.map(p=>p.map(r=>"M"+r.map(([lo,la])=>X(lo).toFixed(1)+","+Y(la).toFixed(1)).join("L")+"Z").join("")).join("")}" fill="#e4e9dc" fill-rule="evenodd" stroke="#b9c7bb" stroke-width="1" stroke-linejoin="round"/>`;
+    h += `<circle cx="${X(sel.lon)}" cy="${Y(sel.lat)}" r="${(DATA.radius_km||3)*km}" fill="rgba(16,35,43,.06)" stroke="#10232b" stroke-dasharray="4 5" stroke-width="1.2"/>`;
+    for (const o of DATA.overflows)
+      h += `<circle cx="${X(o.lon).toFixed(1)}" cy="${Y(o.lat).toFixed(1)}" r="3.6" fill="${ovColour(o)}" stroke="#fff" stroke-width=".8"><title>${esc(o.id)}: ${esc(o.water)}</title></circle>`;
+    for (const s of spots) {
+      const x=X(s.lon), y=Y(s.lat), [dx,dy,a] = LBL[s.name]||[0,-16,"middle"], on = s.name===cur;
+      const label = small ? s.name.replace(/ \(.*\)/,"") : s.name, showL = !small || on, ty = y + dy + (on && dy<0 ? -4 : 0);
+      const anc = small ? (x > W-70 ? "end" : x < 70 ? "start" : "middle") : a, tx = small ? x : x+dx;
+      h += `<g class="spot" tabindex="0" role="button" aria-label="${esc(s.name)}, ${WORD[s.level]}" data-n="${esc(s.name)}">
+        <circle cx="${x}" cy="${y}" r="${on?13:10}" fill="${COL[s.level]}" stroke="${on?"#fff":"#0b3d4f"}" stroke-width="${on?3:2}"/>
+        ${showL?`<text x="${tx}" y="${small?y-20:ty}" text-anchor="${anc}" fill="#10232b" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-size="${small?12:13}" font-weight="${on?600:500}">${esc(label)}</text>`:""}</g>`;
+    }
+    const bar = 5*km, bx = W-bar-16, by = H-14;
+    h += `<line x1="${bx}" y1="${by}" x2="${bx+bar}" y2="${by}" stroke="#e8f4f6" stroke-width="2"/><text x="${bx+bar/2}" y="${by-6}" text-anchor="middle" fill="#bfdbe2" font-size="12">5 km</text>`;
+    h += `<text x="12" y="20" fill="#10232b" font-size="12">N ↑</text>`;
+    svg.innerHTML = h;
+  };
+  new ResizeObserver(() => drawMap()).observe(svg);
+  svg.addEventListener("click", e => { const g = e.target.closest(".spot"); if (g) pick(g.dataset.n, true); });
+  svg.addEventListener("keydown", e => { const g = e.target.closest(".spot"); if (g && (e.key==="Enter"||e.key===" ")) { e.preventDefault(); pick(g.dataset.n, true); } });
+}
+
+/* ---------- spot list and detail ---------- */
+$("spots").hidden = false;
+function drawList(){
+  $("list").innerHTML = spots.map(s=>
+    `<li><button type="button" data-n="${esc(s.name)}" aria-pressed="${s.name===cur}">
+      <span class="nm">${saved.includes(s.name)?'<span class="star" aria-label="saved">★</span> ':""}${esc(s.name)}</span>
+      <span class="b ${s.level}">${WORD[s.level]}</span>
+      <span class="rn">${s.outlook.slice(1).map(o=>`<span class="mini ${o.level}" title="${esc(dayName(o.date))}: ${WORD[o.level]}"></span>`).join("")} ${r24(s)==null?"Rain unavailable":r24(s)+" mm rain next 24 h"} · ${s.nearby.length} overflow${s.nearby.length===1?"":"s"} within 3 km</span></button></li>`).join("");
+}
+$("list").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pick(b.dataset.n, true); });
+function ago(h){ if (h==null) return "no record"; if (h<1) return "under 1 h ago"; if (h<48) return h+" h ago"; const d=Math.round(h/24); return d<60? d+" days ago" : Math.round(d/30.4)+" months ago"; }
+function ovState(o){
+  if (o.status===-1) return "Monitor offline";
+  if (o.status===1) {
+    const since = o.sinceH==null ? "" : o.sinceH < 48 ? ` for ${Math.round(o.sinceH)} h` : ` for ${Math.round(o.sinceH/24)} days`;
+    return `<b>Spilling now</b>${since}` + (o.long ? `<span class="flag">Unusually long: may be a monitor fault</span>` : "");
+  }
+  return esc(ago(o.endedH));
+}
+function drawDetail(){
+  const s = spots.find(x=>x.name===cur), isSaved = saved.includes(s.name);
+  const rows = s.nearby.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.water)}</td><td class="n">${o.dist} km</td><td>${ovState(o)}</td></tr>`).join("");
+  $("detail").innerHTML = `
+    <div class="dhead"><h2>${esc(s.name)}</h2>
+      <button type="button" class="save" id="save" aria-pressed="${isSaved}">${isSaved?"★ Saved":"☆ Save spot"}</button></div>
+    ${s.outlook.length ? `<div class="outlook">${s.outlook.map(o=>`<div><span class="d">${esc(dayName(o.date))}</span><span class="b ${o.level}">${WORD[o.level]}</span><span class="mm">${o.rain_mm==null?"rain unknown":o.rain_mm+" mm rain"}</span></div>`).join("")}</div>
+      <p class="note">The next 3 days are experimental: based on forecast rain and whether overflows within 3 km have spilled in the last 90 days.</p>`
+      : `<p><span class="b ${s.level}">${WORD[s.level]}</span> <span class="note">now. No outlook: rain data is unavailable.</span></p>`}
+    <h3>Why it's ${WORD[s.level].toLowerCase()} now</h3>
+    <ul class="reasons">${s.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+    <p class="note">As of ${esc(fmtT(ASOF))}.</p>
+    <div class="figs">
+      <div><strong>${s.rain?s.rain.past48:"–"}</strong><span>mm rain, last 48 h</span></div>
+      <div><strong>${s.rain?s.rain.next24:"–"}</strong><span>mm forecast, next 24 h</span></div>
+      <div><strong>${s.nearby.filter(o=>o.status===1).length}</strong><span>overflows spilling within 3 km</span></div>
+    </div>
+    <h3>Rain, 48 hours either side of now</h3>
+    ${s.hourly ? `<svg id="rain" role="img" aria-label="Hourly rainfall chart, 48 hours observed and 48 hours forecast"></svg>` : `<p class="note">Hourly rain isn't available right now.</p>`}
+    <h3>Overflows within 3 km</h3>
+    ${s.nearby.length ? `<div class="scroll"><table class="t"><thead><tr><th>Overflow</th><th>Drains into</th><th class="n">Distance</th><th>Last spill ended</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<p class="note">None within 3 km. Overflows further away, or upstream in a harbour or river, can still affect the water here. Mapping that is the next step.</p>`}
+    <h3>Spill history</h3>
+    <div class="hist">A chart of spill days for this spot will appear here once the hourly logging has built up history.</div>`;
+  $("save").onclick = () => { saved = saved.includes(s.name) ? saved.filter(x=>x!==s.name) : saved.concat(s.name); store(); drawGrid(); drawList(); drawDetail(); };
+  drawRain(s);
+}
+function drawRain(s){
+  const el = $("rain"); if (!el) return;
+  const W = el.clientWidth || 600, H = 150, pad = 22, p = s.hourly, max = Math.max(2, ...p);
+  const bw = (W-8)/p.length;
+  let h = "";
+  p.forEach((v,i)=>{ const bh = (v/max)*(H-pad-18); h += `<rect x="${(4+i*bw).toFixed(1)}" y="${(H-pad-bh).toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${bh.toFixed(1)}" fill="${i<48?"#7a9aa3":"#0f7fa0"}"/>`; });
+  const nx = 4+48*bw;
+  h += `<line x1="${nx}" y1="10" x2="${nx}" y2="${H-pad}" stroke="currentColor" stroke-dasharray="3 3"/>`;
+  h += `<line x1="0" y1="${H-pad}" x2="${W}" y2="${H-pad}" stroke="currentColor" opacity=".25"/>`;
+  h += `<text x="4" y="${H-5}" font-size="12" fill="currentColor" opacity=".7">48 h ago</text><text x="${nx}" y="${H-5}" font-size="12" text-anchor="middle" fill="currentColor">Now</text><text x="${W-4}" y="${H-5}" font-size="12" text-anchor="end" fill="currentColor" opacity=".7">+48 h</text>`;
+  h += `<text x="${nx+6}" y="20" font-size="12" fill="currentColor" opacity=".7">Forecast</text><text x="${nx-6}" y="20" font-size="12" text-anchor="end" fill="currentColor" opacity=".7">Observed</text>`;
+  h += `<text x="${W-4}" y="12" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">peak ${max} mm/h</text>`;
+  el.setAttribute("viewBox",`0 0 ${W} ${H}`); el.innerHTML = h;
+}
+const rro = new ResizeObserver(()=>drawRain(spots.find(x=>x.name===cur)));
+function pick(name, setHash){
+  if (!spots.some(s=>s.name===name)) return;
+  cur = name; drawMap(); drawGrid(); drawList(); drawDetail();
+  const r = $("rain"); if (r) rro.observe(r);
+  if (setHash) history.replaceState(null, "", "#"+slug(name));
+}
+function fromHash(){ const s = spots.find(x=>"#"+slug(x.name)===location.hash); if (s) pick(s.name, false); }
+
+/* ---------- all UK bathing waters ---------- */
+if (BATH && BATH.sites && BATH.sites.length){
+  $("uk").hidden = false;
+  const bdays = BATH.days || [];
+  const skip = Math.max(0, bdays.findIndex(d => d >= TODAY));     // file from yesterday: shift the days
+  const all = BATH.sites.map(s => ({...s, today: skip ? (s.outlook[skip] ? noGreen(s.outlook[skip]) : "UNKNOWN") : s.level,
+                                         next: s.outlook.slice(skip+1, skip+4)}))
+    .sort((a,b)=>ORDER.indexOf(a.today)-ORDER.indexOf(b.today) || a.name.localeCompare(b.name));
+  const ndays = bdays.slice(skip+1, skip+4);
+  const nations = ["England","Scotland","Wales","Northern Ireland"].filter(n=>all.some(s=>s.nation===n));
+  const cnt = (arr,l) => arr.filter(s=>s.today===l).length;
+  const ahead = all.filter(s=>s.live && s.today!=="HIGH" && s.next.some(l=>l==="WATCH"||l==="ELEVATED")).length;
+  $("uksub").textContent = `${all.length} designated bathing waters, checked against storm overflow monitors and rain at ${fmtT(new Date(BATH.data_as_of||BATH.generated))}. ` +
+    `${cnt(all,"HIGH")} have an overflow spilling within 3 km right now` + (ahead ? `; rain over the next 3 days could raise the risk at ${ahead} in England and Scotland.` : ".");
+  $("uknations").innerHTML = nations.map(n=>{ const a = all.filter(s=>s.nation===n);
+    return `<div><b>${esc(n)} (${a.length})</b>${ORDER.filter(l=>cnt(a,l)).map(l=>`<span class="b ${l}">${cnt(a,l)} ${WORD[l].toLowerCase()}</span>`).join(" ")}</div>`; }).join("");
+  const sn = $("ukn"), sl = $("ukf"), q = $("ukq"), more = $("ukmore");
+  sn.innerHTML += nations.map(n=>`<option>${esc(n)}</option>`).join("");
+  sl.innerHTML += ORDER.map(l=>`<option value="${l}">${WORD[l]}</option>`).join("");
+  let limit = 20, sel = null;
+  function rows(){
+    const t = q.value.trim().toLowerCase();
+    const f = all.filter(s=>(!sn.value||s.nation===sn.value)&&(!sl.value||s.today===sl.value)&&(!t||s.name.toLowerCase().includes(t)));
+    $("ukrows").innerHTML = f.slice(0,limit).map(s=>`<tr data-id="${esc(s.id)}" class="${s.id===sel?"on":""}">
+      <td><b>${esc(s.name)}</b> <span class="note">${esc(s.nation)}${s.type==="inland"?" · inland":""}</span>${s.reasons&&s.today!=="LOW"?`<span class="why">${esc(s.reasons[0])}</span>`:""}</td>
+      <td><span class="b ${s.today}">${WORD[s.today]}</span></td>
+      <td>${s.next.map((l,i)=>`<span class="mini ${l}" title="${esc(ndays[i]?dayName(ndays[i]):"")}: ${WORD[l]}"></span>`).join("")||"–"}</td>
+      <td class="n">${s.rain?s.rain[1]+" mm":"–"}</td><td class="n">${s.live?s.overflows:"no data"}</td></tr>`).join("") ||
+      `<tr><td colspan="5" class="note">No bathing waters match.</td></tr>`;
+    more.hidden = f.length <= limit; more.textContent = `Show more (${f.length-limit} left)`;
+  }
+  [q,sn,sl].forEach(el=>el.addEventListener("input",()=>{ limit = 20; rows(); }));
+  more.onclick = () => { limit += 80; rows(); };
+  let drawUK;
+  if (USE_L) {
+    $("ukl").hidden = false;
+    const um = L.map("ukl", {scrollWheelZoom:false, preferCanvas:true});
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:18, attribution:OSM}).addTo(um);
+    um.fitBounds(L.latLngBounds(all.map(s=>[s.lat,s.lon])).pad(0.03));
+    const dots = {};
+    for (const s of all.slice().reverse())
+      dots[s.id] = L.circleMarker([s.lat,s.lon], {radius:5, color:"#10232b", weight:.6, fillColor:COL[s.today], fillOpacity:.95})
+        .bindTooltip(esc(s.name)+": "+WORD[s.today]).on("click", () => choose(s.id)).addTo(um);
+    let prev = null;
+    drawUK = () => { if (prev && dots[prev]) dots[prev].setStyle({radius:5, weight:.6});
+      if (sel && dots[sel]) { dots[sel].setStyle({radius:9, weight:2.5}).bringToFront(); } prev = sel; };
+  } else {
+    const us = $("uksvg"); us.removeAttribute("hidden");
+    const la = all.map(s=>s.lat), lo = all.map(s=>s.lon);
+    const B2 = {s:Math.min(...la)-.3,n:Math.max(...la)+.3,w:Math.min(...lo)-.3,e:Math.max(...lo)+.3}, K2 = Math.cos(55*Math.PI/180);
+    const W2 = 400, sc2 = W2/((B2.e-B2.w)*K2), H2 = Math.round((B2.n-B2.s)*sc2);
+    us.setAttribute("viewBox",`0 0 ${W2} ${H2}`);
+    drawUK = () => { us.innerHTML = all.slice().reverse().map(s=>`<circle data-id="${esc(s.id)}" cx="${((s.lon-B2.w)*K2*sc2).toFixed(1)}" cy="${((B2.n-s.lat)*sc2).toFixed(1)}" r="${s.id===sel?6:3.4}" fill="${COL[s.today]}" stroke="${s.id===sel?"#10232b":"rgba(16,35,43,.35)"}" stroke-width="${s.id===sel?2:.6}"><title>${esc(s.name)}: ${WORD[s.today]}</title></circle>`).join(""); };
+    us.addEventListener("click", e => { const c = e.target.closest("circle"); if (c) choose(c.dataset.id); });
+  }
+  const choose = id => { sel = id; const s = all.find(x=>x.id===id); q.value = s ? s.name : ""; sn.value = ""; sl.value = ""; limit = 20; rows(); drawUK(); };
+  $("ukrows").addEventListener("click", e => { const r = e.target.closest("tr[data-id]"); if (r) { sel = r.dataset.id; rows(); drawUK(); } });
+  rows(); drawUK();
+}
+addEventListener("hashchange", fromHash);
+pick(cur, false); fromHash();
+})();
+</script>
+</body>
+</html>

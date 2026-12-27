@@ -126,15 +126,19 @@ class Latest(unittest.TestCase):
 
 
 class PrototypeBuild(unittest.TestCase):
-    def test_build_fills_template(self):
+    def test_snapshot_embeds_data_and_drops_leaflet(self):
         sys.path.insert(0, str(ROOT / "site" / "prototype"))
         import build
+        page = (ROOT / "site" / "index.html").read_text()
+        self.assertIn(build.MARK, page)
+        self.assertIn("vendor/leaflet/leaflet.js", page)
         for data in (ROOT / "site" / "prototype" / "snapshot_2026-12-19.json", ROOT / "site" / "data" / "latest.json"):
-            html = build.build(data)
-            self.assertNotIn("__DATA__", html)
-            self.assertNotIn("__LAND__", html)
+            html = build.build(data, bathing_path=ROOT / "site" / "data" / "bathing.json")
+            self.assertNotIn(build.MARK, html)
+            self.assertNotIn("leaflet.js", html)
+            self.assertEqual(html.count("</script>"), page.count("</script>") - 1)   # data can't close a tag
             self.assertIn("not a safety guarantee", html)
-            self.assertNotIn("__BATHING__", html)
+            self.assertIn('"LAND":[[[', html)
 
 
 if __name__ == "__main__":
