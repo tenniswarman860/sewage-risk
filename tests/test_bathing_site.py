@@ -19,8 +19,9 @@ def site(sid, nation="England", lat=50.78, lon=-0.70, name=None):
             "type": "coastal"}
 
 
-def state_row(oid, status, lat=50.781, lon=-0.701, ended="", company="Southern Water"):
-    return {"company": company, "id": oid, "status": str(status), "status_start": "2026-12-24T10:00:00+00:00",
+def state_row(oid, status, lat=50.781, lon=-0.701, ended="", company="Southern Water",
+              start="2026-12-24T10:00:00+00:00"):
+    return {"company": company, "id": oid, "status": str(status), "status_start": start,
             "event_start": "", "event_end": ended, "lat": str(lat), "lon": str(lon), "water": "SEA"}
 
 
@@ -63,6 +64,13 @@ class Bathing(unittest.TestCase):
         s = self.doc([site("A")], [state_row("O1", 1)])["sites"][0]
         self.assertEqual((s["level"], s["spilling"]), ("HIGH", ["O1"]))
         self.assertTrue(any("spilling now" in r for r in s["reasons"]))
+
+    def test_long_spill_listed_only_when_present(self):
+        d = self.doc([site("X")], [state_row("A", 1, start="2026-09-29T00:00:00+00:00")])
+        self.assertEqual(d["sites"][0]["longSpill"], ["A"])
+        self.assertEqual(d["sites"][0]["level"], "HIGH")
+        d = self.doc([site("X")], [state_row("A", 1)])
+        self.assertNotIn("longSpill", d["sites"][0])
 
     def test_wales_and_ni_never_green(self):
         d = self.doc([site("W", "Wales", 51.6, -4.0), site("N", "Northern Ireland", 54.6, -5.9)], [])

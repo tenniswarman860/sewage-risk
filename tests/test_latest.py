@@ -52,6 +52,15 @@ class Latest(unittest.TestCase):
         self.assertEqual(s["nearby"][0]["sinceH"], 2.1)
         self.assertEqual(s["outlook"][0]["level"], "HIGH")   # today at least the live level
 
+    def test_very_long_spill_is_flagged_but_still_high(self):
+        s = self.doc([state_row("A", 1, start="2026-10-01T00:00:00+00:00")])["spots"][0]
+        self.assertEqual(s["level"], "HIGH")
+        self.assertTrue(s["nearby"][0]["long"])
+        self.assertIn("monitor fault", s["reasons"][0])
+        s = self.doc([state_row("A", 1, start="2026-12-20T00:00:00+00:00")])["spots"][0]  # 4.5 days
+        self.assertNotIn("long", s["nearby"][0])
+        self.assertNotIn("monitor fault", s["reasons"][0])
+
     def test_offline_monitor_never_green(self):
         s = self.doc([state_row("A", 0), state_row("B", -1, lat=50.782)])["spots"][0]
         self.assertEqual(s["level"], "UNKNOWN")

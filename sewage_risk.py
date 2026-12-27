@@ -75,6 +75,8 @@ ACTIVE_LAST_DAYS = 90      # "has spilled recently" window for rain warnings
 RAIN_WATCH_MM = 10.0       # forecast rain (next 24h) that triggers WATCH
 RAIN_ELEVATED_MM = 20.0    # forecast rain (next 24h) that triggers ELEVATED
 RAIN_RECENT_MM = 15.0      # rain in the last 48h that triggers WATCH
+LONG_SPILL_DAYS = 14       # "spilling" longer than this: flagged as a possible monitor fault
+                           # (still counted as HIGH: the cautious choice)
 
 DB_PATH = Path(__file__).with_name("sewage_history.sqlite")
 HTML_PATH = Path(__file__).with_name("sewage_report.html")
@@ -186,6 +188,12 @@ def hours_ago(when, now):
     return None if when is None else (now - when).total_seconds() / 3600
 
 
+def is_long_spill(o, now):
+    """True when an overflow has reported "spilling" for over LONG_SPILL_DAYS days."""
+    h = hours_ago(o.get("status_start"), now) if o.get("status") == 1 else None
+    return h is not None and h > LONG_SPILL_DAYS * 24
+
+
 def assess_spot(name, lat, lon, overflows, rain, radius_km, now):
     nearby = []
     for o in overflows:
@@ -218,6 +226,9 @@ def assess_spot(name, lat, lon, overflows, rain, radius_km, now):
     for o in active:
         h = hours_ago(o["status_start"], now)
         since = f", for {fmt_hours(h)}" if h is not None else ""
+        if is_long_spill(o, now):
+            since += (". That is unusually long: it may be a monitor fault or a long-running "
+                      "groundwater spill, so we still treat it as spilling")
         raise_to("HIGH", f"Overflow {o['id']} is spilling now, {o['dist']} km away into {o['water'] or 'unknown water'}{since}")
     for o, h in recent:
         raise_to("ELEVATED", f"Overflow {o['id']} stopped spilling {fmt_hours(h)} ago, {o['dist']} km away")

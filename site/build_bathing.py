@@ -193,7 +193,10 @@ def site_entry(s, grid, rain, now, failed, stale_h):
            "rain": [e["rain"][k] for k in ("past48", "next24", "next48")] if e["rain"] else None,
            "overflows": len(nearby),
            "spilling": [o["id"] for o in nearby if o["status"] == 1],
+           "longSpill": [o["id"] for o in nearby if o.get("long")],
            "offline": sum(1 for o in nearby if o["status"] == -1)}
+    if not out["longSpill"]:
+        del out["longSpill"]
     if level != "LOW":
         out["reasons"] = reasons
     return out

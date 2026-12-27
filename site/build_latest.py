@@ -222,6 +222,8 @@ def compact(o, now, dist=None):
         c["lat"], c["lon"] = round(o["lat"], 5), round(o["lon"], 5)
     if o["status"] == 1 and o["status_start"]:
         c["sinceH"] = round(sr.hours_ago(o["status_start"], now), 1)
+        if sr.is_long_spill(o, now):
+            c["long"] = True      # "spilling" for weeks: possibly a monitor fault
     return c
 
 
