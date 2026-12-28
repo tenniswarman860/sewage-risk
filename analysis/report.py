@@ -142,14 +142,16 @@ def main():
         L.append("")
 
     L.extend(model_section())
+    L.extend(daily_section())
     L.extend(group_section())
 
     L.append("## Next steps")
     L.append("")
     L.append("1. Keep collecting: the rain history updates daily (GitHub \"Rain history\" workflow), the "
              "overflow log hourly. Re-run this report each session.")
-    L.append("2. As days accumulate: try per-overflow rain thresholds, and watch whether the split by "
-             "nation, kind of water and company holds up over more days.")
+    L.append("2. As days accumulate: watch whether the day-by-day result holds on more wet days, whether "
+             "each overflow's own rain trigger settles down with more training spills, and whether the split by "
+             "nation, kind of water and company holds up.")
     L.append("3. Mid-January 2027 (4 weeks of data): the go/no-go summary for Will.")
     L.append("")
     (HERE / "REPORT.md").write_text("\n".join(L), encoding="utf-8")
@@ -157,8 +159,9 @@ def main():
 
 
 METHOD_LABEL = {"persistence": "Spilling now / spilled in last 24 h", "rain model": "Rain forecast model",
+                "own threshold": "Each overflow's own rain trigger",
                 "either": "Either of the two", "perfect rain": "Rain model with perfect rain forecast"}
-METHOD_COLOUR = {"persistence": "#8a94a6", "rain model": "#1f5fa8", "either": "#2a9d8f",
+METHOD_COLOUR = {"persistence": "#8a94a6", "rain model": "#1f5fa8", "own threshold": "#e07a1f", "either": "#2a9d8f",
                  "perfect rain": "#c9d6ea"}
 
 
@@ -286,6 +289,73 @@ def group_section(path=OUT / "model_groups.csv"):
     return L
 
 
+def daily_section(path=OUT / "model_daily.csv"):
+    """Day-by-day test: each day scored by models trained only on the days before it."""
+    if not path.exists():
+        return []
+    rows = read(path)
+    if not rows:
+        return []
+    try:
+        import model
+        min_days, min_spills = model.DAILY_MIN_TRAIN_DAYS, model.OWN_MIN_SPILLS
+    except ImportError:          # numpy missing: the report still builds
+        min_days, min_spills = 3, 2
+    L = ["### Day by day", ""]
+    L.append("A steadier test than one split: each day is scored by models trained only on the days before "
+             "it (at least " + str(min_days) + "), so every day after the first few is a test "
+             "day and the result can be checked on wet and dry days alike. *Each overflow's own rain trigger* "
+             "alerts when rain already fallen plus rain forecast reaches the level that best separated that "
+             "overflow's spills from its dry spells in training; overflows with fewer than "
+             f"{min_spills} training spills use the rain model instead.")
+    L.append("")
+    methods = ("persistence", "rain model", "own threshold")
+    csi = lambda v: f"{float(v):.2f}" if v != "" else "–"
+    for lead in sorted({int(r["lead_h"]) for r in rows}):
+        by_day = {}
+        for r in rows:
+            if int(r["lead_h"]) == lead:
+                by_day.setdefault(r["day"], {})[r["method"]] = r
+        when = "at the start of the block" if lead == 0 else f"{lead // 24} day{'s' if lead > 24 else ''} before"
+        L.append(f"**Calls made {when}**")
+        L.append("")
+        L.append("| Day tested | Rain (average at overflows) | Blocks with a spill | Spilling now | Rain model | Own rain trigger | Best |")
+        L.append("|---|---:|---:|---:|---:|---:|---|")
+        tot = {m: [0, 0, 0] for m in methods}
+        wins = {m: 0 for m in methods}
+        for day in sorted(by_day):
+            ms = by_day[day]
+            if not all(m in ms for m in methods):
+                continue
+            for m in methods:
+                for i, k in enumerate(("hits", "misses", "false_alarms")):
+                    tot[m][i] += int(ms[m][k])
+            vals = {m: float(ms[m]["csi"] or 0) for m in methods}
+            best = max(vals, key=vals.get)
+            wins[best] += 1
+            d = dt.date.fromisoformat(day)
+            L.append(f"| {d:%a %d %b} | {float(ms['persistence']['mean_rain_mm']):.1f} mm | "
+                     f"{int(ms['persistence']['spill_blocks']):,} | "
+                     + " | ".join(csi(ms[m]["csi"]) for m in methods)
+                     + f" | {model_short(best)} |")
+        pooled = {m: (h / (h + mi + f) if h + mi + f else 0) for m, (h, mi, f) in tot.items()}
+        L.append("| **All days** | | | " + " | ".join(f"**{pooled[m]:.2f}**" for m in methods)
+                 + f" | {model_short(max(pooled, key=pooled.get))} |")
+        L.append("")
+        n = sum(wins.values())
+        L.append(f"Best on the day: spilling now {wins['persistence']} of {n}, rain model {wins['rain model']} "
+                 f"of {n}, own rain trigger {wins['own threshold']} of {n}.")
+        L.append("")
+    L.append("Numbers are CSI (higher is better). Rain is Open-Meteo's best estimate of what actually fell that "
+             "day, averaged over the overflows scored.")
+    L.append("")
+    return L
+
+
+def model_short(method):
+    return {"persistence": "spilling now", "rain model": "rain model", "own threshold": "own rain trigger"}[method]
+
+
 def rain_coverage_line(rain_dir=ROOT / "data" / "rain_history", today=None):
     """One line saying which days of rain history are saved, and any gaps."""
     days = []
@@ -310,7 +380,7 @@ def rain_coverage_line(rain_dir=ROOT / "data" / "rain_history", today=None):
 
 def model_section():
     res_path, sum_path = OUT / "model_results.csv", OUT / "model_summary.json"
-    L = ["## Forecast test (first look)", ""]
+    L = ["## Forecast test", ""]
     if not res_path.exists() or not sum_path.exists():
         return L + ["_Not run yet: `python3 analysis/model.py`._", ""]
     import json
@@ -358,10 +428,10 @@ def model_section():
              "days earlier) on a ~10 km grid, not rain gauges.")
     L.append(rain_coverage_line())
     L.append("")
-    L.append("**Read with care:** with only a couple of days of logging, these numbers mostly show the "
-             "tooling works. Same-day calls flatter \"spilling now\" alerts, because a spill already going at "
-             "the start of a block usually carries on into it; the real test is 1–2 days ahead, which needs more "
-             "data.")
+    L.append("**Read with care:** this is one split of a short record, so a single wet or dry test day moves "
+             "these numbers a lot; the day-by-day test below is the steadier guide. Same-day calls flatter "
+             "\"spilling now\" alerts, because a spill already going at the start of a block usually carries on "
+             "into it; the real test is 1–2 days ahead.")
     L.append("")
     return L
 

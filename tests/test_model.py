@@ -106,6 +106,48 @@ class Model(unittest.TestCase):
         self.assertFalse(self.m.is_test({"nation": "England", "block": d(19)}, test))
 
 
+    def test_own_thresholds(self):
+        k = ("Co", "A")
+        rows = [{"key": k, "before": b, "ahead": a, "y": y}
+                for b, a, y in ((0, 1, 0), (2, 2, 0), (5, 5, 1), (6, 8, 1), (3, 4, 0), (9, 9, 1), (4, 1, 0))]
+        rows += [{"key": ("Co", "rare"), "before": 9, "ahead": 9, "y": 1},
+                 {"key": ("Co", "rare"), "before": 0, "ahead": 0, "y": 0}]
+        th = self.m.own_thresholds(rows)
+        self.assertEqual(th[k], 10)                 # lowest wet total; every dry total is below it
+        self.assertNotIn(("Co", "rare"), th)         # one training spill: falls back to the rain model
+        # two dry blocks above the lowest wet one: a higher threshold scores better
+        rows += [{"key": k, "before": 10, "ahead": 1, "y": 0}, {"key": k, "before": 10, "ahead": 2, "y": 0}]
+        self.assertEqual(self.m.own_thresholds(rows)[k], 14)
+
+    def test_daily_trains_only_on_earlier_days(self):
+        seen = []
+        real = self.m.fit_methods
+
+        def spy(train, test):
+            seen.append((max(r["block"] for r in train).date(), {r["block"].date() for r in test}))
+            return real(train, test)
+        rows = []
+        for day in range(17, 23):
+            for h, y in ((0, 0), (6, 1), (12, 0), (18, 1)):
+                for key in (("Co", "A"), ("Co", "B")):
+                    b = dt.datetime(2026, 12, day, h, tzinfo=UTC)
+                    rows.append({"key": key, "block": b, "nation": "England", "kind": "river", "y": y,
+                                 "persist": 0, "before": 5.0 * y, "ahead": 5.0 * y + 1,
+                                 "actual": 5.0 * y, "block_rain": 4.0 * y})
+        self.m.fit_methods = spy
+        try:
+            daily = self.m.evaluate_daily(rows, min_train_days=3)
+        finally:
+            self.m.fit_methods = real
+        self.assertEqual([str(d) for d, *_ in daily], ["2026-12-20", "2026-12-21", "2026-12-22"])
+        for last_train, test_days in seen:
+            self.assertTrue(all(last_train < d for d in test_days))
+        self.assertEqual(daily[0][2], 8.0)            # 2 wet blocks x 4 mm, averaged over overflows
+        p = self.m.pooled(daily, "own threshold")
+        self.assertEqual((p["spill_blocks"], p["hits"], p["false_alarms"]), (12, 12, 0))
+        self.assertEqual(self.m.pooled(daily, "persistence")["hits"], 0)
+
+
 class WaterKind(unittest.TestCase):
     def test_kinds(self):
         if np is None:

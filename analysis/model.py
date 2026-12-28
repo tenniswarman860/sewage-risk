@@ -26,9 +26,19 @@ Methods compared on the same rows:
   rain model    logistic regression on log(1+rain before), log(1+rain forecast)
                 and the overflow's own training spill rate; alert when the
                 probability passes the threshold that scored best on training
+  own threshold each overflow's own rain trigger: alert when rain already fallen
+                plus rain forecast reaches the level (mm) that best separated
+                spill from no-spill blocks for that overflow in training;
+                overflows with fewer than OWN_MIN_SPILLS training spill
+                blocks fall back to the rain model
   either        alert if persistence or the rain model says so
   perfect rain  the rain model fed the rain that actually fell (an upper bound:
                 how good it could be with a perfect weather forecast)
+
+Two tests: a single hold-out (train on the first ~70% of days, test on the
+rest), and a day-by-day test (each day scored by models trained only on the
+days before it; results in model_daily.csv), which shows whether the result
+holds on wet and dry days alike.
 
 Scores (held-out days): hit rate = share of spilling blocks that had an alert;
 false alarm share = share of alerts with no spill; CSI = hits / (hits +
@@ -73,7 +83,11 @@ EXCLUDE_COMPANIES = set()
 CLEAN_FROM = {"Scottish Water": dt.datetime(2026, 12, 21, 0, 24, tzinfo=dt.timezone.utc)}
 GROUP_FIELDS = ["lead_h", "group_by", "group", "method", "rows", "spill_blocks", "alerts", "hits",
                 "misses", "false_alarms", "hit_rate", "false_alarm_share", "csi"]
-GROUP_METHODS = ("persistence", "rain model")
+GROUP_METHODS = ("persistence", "rain model", "own threshold")
+OWN_MIN_SPILLS = 2       # training spill blocks needed for an overflow's own threshold
+DAILY_MIN_TRAIN_DAYS = 3  # day-by-day test: days of training before a day is scored
+DAILY_FIELDS = ["lead_h", "day", "method", "train_days", "mean_rain_mm", "rows", "spill_blocks", "alerts",
+                "hits", "misses", "false_alarms", "hit_rate", "false_alarm_share", "csi"]
 RESULT_FIELDS = ["lead_h", "method", "rows", "spill_blocks", "alerts", "hits", "misses",
                  "false_alarms", "hit_rate", "false_alarm_share", "csi"]
 
@@ -251,7 +265,8 @@ def build_rows(overflows, rains, t0, first_run, last_run, lead):
             persist = any(s <= T < e or (e <= T and (T - e) <= RECENT_H * H) for s, e in o["spills"])
             rows.append({"key": key, "kind": kind, "nation": nation_of(key[0]), "block": S, "y": int(label), "persist": int(persist),
                          "before": float(before.sum()), "ahead": float(ahead.sum()),
-                         "actual": float(actual.sum())})
+                         "actual": float(actual.sum()),
+                         "block_rain": float(obs[iE - BLOCK_H:iE].sum())})
     return rows
 
 
@@ -363,33 +378,107 @@ def is_test(r, test_days):
     return d in test_days or (r.get("nation", "England"), d) in test_days
 
 
+def own_thresholds(train, min_spills=None):
+    """{key: mm}: per overflow, the rain level (fallen in the 24 h before the
+    call + forecast to the end of the block) that scored the best CSI on its
+    own training rows. Ties go to the higher level (fewer alerts). Overflows
+    with fewer than `min_spills` spill blocks get none."""
+    min_spills = OWN_MIN_SPILLS if min_spills is None else min_spills
+    by = defaultdict(list)
+    for r in train:
+        by[r["key"]].append((r["before"] + r["ahead"], r["y"]))
+    out = {}
+    for key, pts in by.items():
+        wet = sorted(v for v, y in pts if y)
+        if len(wet) < min_spills:
+            continue
+        dry = np.sort(np.array([v for v, y in pts if not y]))
+        best, best_csi = None, -1.0
+        for i, th in enumerate(wet):
+            if i and th == wet[i - 1]:
+                continue
+            hits = len(wet) - i                                   # wet values >= th
+            fa = len(dry) - int(np.searchsorted(dry, th, "left"))  # dry values >= th
+            csi = hits / (len(wet) + fa)
+            if csi >= best_csi:
+                best, best_csi = th, csi
+        out[key] = best
+    return out
+
+
+def fit_methods(train, test):
+    """Fit on `train`, return ({method: bool alerts over test}, info)."""
+    rates = spill_rates(train)
+    ytr = np.array([r["y"] for r in train])
+    alerts = {"persistence": np.array([r["persist"] for r in test], bool)}
+    info = {}
+    for name, actual in (("rain model", False), ("perfect rain", True)):
+        Xtr, Xte = features(train, rates, actual), features(test, rates, actual)
+        w = fit_logistic(Xtr, ytr)
+        th = best_threshold(predict(Xtr, w), ytr)
+        alerts[name] = predict(Xte, w) >= th
+        if name == "rain model":
+            info["weights"] = [round(float(v), 3) for v in w]
+            info["threshold"] = round(th, 4)
+    own = own_thresholds(train)
+    alerts["own threshold"] = np.array(
+        [(r["before"] + r["ahead"]) >= own[r["key"]] if r["key"] in own else alerts["rain model"][i]
+         for i, r in enumerate(test)], bool)
+    info["own_thresholds"] = len(own)
+    info["own_threshold_test_rows"] = sum(1 for r in test if r["key"] in own)
+    if own:
+        info["own_threshold_median_mm"] = round(float(np.median(list(own.values()))), 1)
+    alerts["either"] = alerts["rain model"] | alerts["persistence"]
+    return alerts, info
+
+
+METHOD_ORDER = ("persistence", "rain model", "own threshold", "either", "perfect rain")
+
+
 def evaluate(rows, test_days):
     train = [r for r in rows if not is_test(r, test_days)]
     test = [r for r in rows if is_test(r, test_days)]
     if not train or not test or not any(r["y"] for r in train):
         return None
-    rates = spill_rates(train)
-    ytr = np.array([r["y"] for r in train])
     yte = np.array([r["y"] for r in test])
-    out = {"train_rows": len(train), "test_rows": len(test)}
-    res = []
-    persist = np.array([r["persist"] for r in test], bool)
-    res.append(("persistence", scores(yte, persist)))
-    alerts = {"persistence": persist}
-    for name, actual in (("rain model", False), ("perfect rain", True)):
-        Xtr, Xte = features(train, rates, actual), features(test, rates, actual)
-        w = fit_logistic(Xtr, ytr)
-        th = best_threshold(predict(Xtr, w), ytr)
-        alert = predict(Xte, w) >= th
-        res.append((name, scores(yte, alert)))
-        if name == "rain model":
-            alerts["rain model"] = alert
-            res.append(("either", scores(yte, alert | persist)))
-            out["weights"] = [round(float(v), 3) for v in w]
-            out["threshold"] = round(th, 4)
-    out["results"] = res
+    alerts, info = fit_methods(train, test)
+    out = {"train_rows": len(train), "test_rows": len(test), **info}
+    out["results"] = [(m, scores(yte, alerts[m])) for m in METHOD_ORDER]
     out["groups"] = group_scores(test, {m: alerts[m] for m in GROUP_METHODS})
     return out
+
+
+def evaluate_daily(rows, min_train_days=None, methods=("persistence", "rain model", "own threshold")):
+    """Day-by-day test: each day is scored by models trained only on the days
+    before it. Returns [(day, train_days, mean rain mm that day, {method: scores})]."""
+    min_train_days = DAILY_MIN_TRAIN_DAYS if min_train_days is None else min_train_days
+    days = sorted({r["block"].date() for r in rows})
+    out = []
+    for i, d in enumerate(days):
+        if i < min_train_days:
+            continue
+        train = [r for r in rows if r["block"].date() < d]
+        test = [r for r in rows if r["block"].date() == d]
+        if not test or not any(r["y"] for r in train):
+            continue
+        yte = np.array([r["y"] for r in test])
+        alerts, _ = fit_methods(train, test)
+        # average rain per overflow over the day (the four 6-hour blocks)
+        rain_mm = round(float(np.mean([r.get("block_rain", 0.0) for r in test])) * 24 / BLOCK_H, 1)
+        out.append((d, i, rain_mm, {m: scores(yte, alerts[m]) for m in methods}))
+    return out
+
+
+def pooled(daily, method):
+    """Scores summed over all days of a day-by-day test."""
+    tot = defaultdict(int)
+    for _, _, _, by in daily:
+        for k in ("rows", "spill_blocks", "alerts", "hits", "misses", "false_alarms"):
+            tot[k] += by[method][k]
+    h, m, f = tot["hits"], tot["misses"], tot["false_alarms"]
+    return {**tot, "hit_rate": round(h / (h + m), 3) if h + m else "",
+            "false_alarm_share": round(f / (h + f), 3) if h + f else "",
+            "csi": round(h / (h + m + f), 3) if h + m + f else ""}
 
 
 def main():
@@ -415,7 +504,7 @@ def main():
                "overflows": len(overflows), "excluded": defaultdict(int), "leads": {}}
     for reason in excluded.values():
         summary["excluded"][reason] += 1
-    out_rows, group_rows = [], []
+    out_rows, group_rows, daily_rows = [], [], []
     for lead in LEADS:
         rows = build_rows(overflows, rains, t0, first_run, last_run, lead)
         rows, test_days, nations = split_days(rows)
@@ -439,6 +528,14 @@ def main():
             for method, s in by_method.items():
                 group_rows.append({"lead_h": lead, "group_by": group_by, "group": g, "method": method, **s})
         summary["leads"][lead] = {k: v for k, v in ev.items() if k not in ("results", "groups")}
+        daily = evaluate_daily(rows)
+        for d, n_train, rain_mm, by in daily:
+            for method, s in by.items():
+                daily_rows.append({"lead_h": lead, "day": str(d), "method": method, "train_days": n_train,
+                                   "mean_rain_mm": rain_mm, **s})
+        if daily:
+            print(f"  day by day ({len(daily)} days): " + "; ".join(
+                f"{m} CSI {pooled(daily, m)['csi']}" for m in daily[0][3]))
     OUT.mkdir(exist_ok=True)
     with (OUT / "model_results.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=RESULT_FIELDS)
@@ -448,6 +545,10 @@ def main():
         w = csv.DictWriter(fh, fieldnames=GROUP_FIELDS)
         w.writeheader()
         w.writerows(group_rows)
+    with (OUT / "model_daily.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=DAILY_FIELDS)
+        w.writeheader()
+        w.writerows(daily_rows)
     (OUT / "model_summary.json").write_text(json.dumps(summary, indent=1, default=str))
     print(f"Excluded overflows: {dict(summary['excluded'])}")
     return 0
