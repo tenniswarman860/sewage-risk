@@ -303,6 +303,7 @@ else tag.textContent = `Live data, updated hourly · last check ${fmtT(ASOF)}`;
 
 /* ---------- forecast grid ---------- */
 $("forecast").hidden = false;
+if (DATA.rain_days_from) $("forecast").querySelector(".key span").textContent += ` The latest rain forecast couldn't be fetched, so these days use the forecast from ${fmtT(new Date(DATA.rain_days_from))}.`;
 const wkShort = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",timeZone:"Europe/London"});
 $("fchead").innerHTML = `<tr><th scope="col">Spot</th>${days.map(d=>`<th scope="col"><span class="lg">${esc(dayName(d))}</span><span class="sm">${dayName(d)==="Today"?"Today":esc(wkShort(d))}</span></th>`).join("")}</tr>`;
 function drawGrid(){

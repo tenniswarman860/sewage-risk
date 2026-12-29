@@ -152,6 +152,29 @@ def logged_rain(rain_rows, now, max_age_h=2):
     return out
 
 
+def reuse_days(rains, prev_doc, now, max_age_h=6):
+    """When the live fetch failed, the logger's rain rows have no daily split, so the
+    4-day outlook would vanish. Reuse the previous file's daily forecast rain (today
+    onwards) if that file is under max_age_h old. Returns the reused file's time or None."""
+    if not prev_doc or not rains:
+        return None
+    when = utc(prev_doc.get("rain_days_from") or prev_doc.get("generated"))   # never chain past max_age_h
+    if not when or not 0 <= (now - when).total_seconds() <= max_age_h * 3600:
+        return None
+    today = now.astimezone(LOCAL).date().isoformat()
+    used = False
+    for spot in prev_doc.get("spots", []):
+        r = rains.get(spot.get("name"))
+        if not r or r.get("days"):
+            continue
+        days = [(dt.date.fromisoformat(o["date"]), o.get("rain_mm")) for o in spot.get("outlook", [])
+                if o.get("date", "") >= today]
+        if days and days[0][0].isoformat() == today:
+            r["days"] = days
+            used = True
+    return when if used else None
+
+
 # --------------------------------------------------------------------------
 # Spill history (the "Spill history" chart per spot)
 # --------------------------------------------------------------------------
@@ -423,15 +446,22 @@ def main(argv=None):
             rains = fetch_rain_all(sr.SPOTS, now)
         except Exception as e:
             print(f"WARNING: rain fetch failed ({e}); using the logger's last rain row", file=sys.stderr)
+    reused = None
     if not rains:
         rain_rows = read_csv(DATA / "rain" / f"{now:%Y-%m}.csv")
         rains = logged_rain(rain_rows, now)
+        try:
+            reused = reuse_days(rains, json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else None, now)
+        except Exception as e:
+            print(f"WARNING: previous daily rain not reused ({e})", file=sys.stderr)
     history = None
     try:          # the chart is optional: a failure here never stops the file
         history = spill_history(sr.SPOTS, *load_spill_inputs(sr.SPOTS, state, now), now)
     except Exception as e:
         print(f"WARNING: spill history not built ({e})", file=sys.stderr)
     doc = build(now, state, runs, rains, history=history)
+    if reused:
+        doc["rain_days_from"] = reused.isoformat(timespec="seconds")   # daily rain from an earlier fetch
     size = write(doc)
     levels = [s["level"] for s in doc["spots"]]
     print(f"wrote {OUT.relative_to(ROOT)} ({size:,} bytes): "

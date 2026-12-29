@@ -201,6 +201,26 @@ class SpillHistory(unittest.TestCase):
         # 18-21 dry, 22 wet, 23 failed fetch (unknown), 24 not saved yet (unknown)
         self.assertEqual(h["spots"]["Beach"]["rain"], [0, 0, 0, 0, 12, None, None])
 
+    def test_reuse_previous_daily_rain_when_fetch_failed(self):
+        prev = {"generated": "2026-12-24T09:00:00+00:00", "spots": [{"name": "Beach", "outlook": [
+            {"date": "2026-12-23", "rain_mm": 9, "level": "LOW"},
+            {"date": "2026-12-24", "rain_mm": 1, "level": "LOW"},
+            {"date": "2026-12-25", "rain_mm": 22, "level": "LOW"}]}]}
+        rains = {"Beach": {"past48": 0.0, "next24": 1.0, "next48": 20.0, "hourly": None, "days": None}}
+        self.assertIsNotNone(bl.reuse_days(rains, prev, NOW))
+        self.assertEqual([(d.isoformat(), mm) for d, mm in rains["Beach"]["days"]],
+                         [("2026-12-24", 1), ("2026-12-25", 22)])            # yesterday dropped
+        d = bl.build(NOW, [state_row("A", 0, ended="2026-12-01T00:00:00+00:00")], runs(), rains, SPOTS)
+        self.assertEqual([o["level"] for o in d["spots"][0]["outlook"]], ["LOW", "ELEVATED"])
+        # too old, or a fresh fetch already has days: nothing reused
+        old = {**prev, "generated": "2026-12-24T04:00:00+00:00"}
+        r2 = {"Beach": {"past48": 0, "next24": 0, "next48": 0, "hourly": None, "days": None}}
+        self.assertIsNone(bl.reuse_days(r2, old, NOW))
+        self.assertIsNone(r2["Beach"]["days"])
+        self.assertIsNone(bl.reuse_days({}, prev, NOW))
+        chained = {**prev, "generated": "2026-12-24T11:00:00+00:00", "rain_days_from": "2026-12-24T04:00:00+00:00"}
+        self.assertIsNone(bl.reuse_days(r2, chained, NOW))                  # an earlier reuse doesn't renew it
+
     def test_build_carries_history(self):
         d = bl.build(NOW, [state_row("A", 0)], runs(), bl.fetch_rain_all(SPOTS, NOW, fetch=fake_api()),
                      SPOTS, history={"days": [], "spots": {}})
