@@ -103,6 +103,15 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .t td.n,.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 .flag{display:block;font-size:13px;color:var(--mute)}
 .hist{border:1px dashed var(--line);border-radius:10px;padding:14px;color:var(--mute);font-size:15px}
+#hist{width:100%;height:190px;display:block}
+.hkey{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:4px}
+.hkey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.uk tr.xd td{background:light-dark(#f4f9fa,#102a33);cursor:default;padding:12px 10px 16px}
+.xd .outlook{max-width:560px;margin-top:4px}
+.xd .figs{max-width:560px;margin:12px 0 6px}
+.xd .figs strong{font-size:24px}
+.xd .reasons{margin:6px 0}
+.xd h4{margin:10px 0 0;font-size:15px}
 
 .uk h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:8px}
 .uk .sub2{color:var(--mute);max-width:70ch;margin:0 0 16px}
@@ -187,7 +196,7 @@ footer a{color:inherit}
       </div>
       <div class="scroll"><table class="t"><thead><tr><th>Bathing water</th><th>Today</th><th>Next 3 days</th><th class="n">Rain next 24 h</th><th class="n">Overflows ≤3 km</th></tr></thead><tbody id="ukrows"></tbody></table></div>
       <button type="button" class="more" id="ukmore" hidden>Show more</button>
-      <p class="note">Same rules as the spots above. Wales and Northern Ireland have no live overflow data yet, so they show as unknown unless heavy rain is forecast. Rain is shared across a ~10 km grid. Overflows upstream on rivers aren't counted yet.</p>
+      <p class="note">Tap a bathing water for its reasons, rain and 3-day outlook. Same rules as the spots above. Wales and Northern Ireland have no live overflow data yet, so they show as unknown unless heavy rain is forecast. Rain is shared across a ~10 km grid. Overflows upstream on rivers aren't counted yet.</p>
     </div>
   </div>
 </div></section>
@@ -401,9 +410,52 @@ function drawDetail(){
     ${s.nearby.length ? `<div class="scroll"><table class="t"><thead><tr><th>Overflow</th><th>Drains into</th><th class="n">Distance</th><th>Last spill ended</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<p class="note">None within 3 km. Overflows further away, or upstream in a harbour or river, can still affect the water here. Mapping that is the next step.</p>`}
     <h3>Spill history</h3>
-    <div class="hist">A chart of spill days for this spot will appear here once the hourly logging has built up history.</div>`;
+    ${histBlock(s)}`;
   $("save").onclick = () => { saved = saved.includes(s.name) ? saved.filter(x=>x!==s.name) : saved.concat(s.name); store(); drawGrid(); drawList(); drawDetail(); };
-  drawRain(s);
+  drawRain(s); drawHist(s);
+}
+/* ---------- spill history chart (last 30 days: rain above, spill hours below) ---------- */
+const HIST = DATA.history && DATA.history.days && DATA.history.spots ? DATA.history : null;
+const hOf = s => HIST && HIST.spots[s.name];
+function histBlock(s){
+  const h = hOf(s);
+  if (!h) return `<div class="hist">Spill history isn't available right now.</div>`;
+  const logged = h.days.map((v,i)=>[v,i]).filter(([v])=>v);
+  const spilt = logged.filter(([v])=>v[0]>0);
+  const first = logged.length ? HIST.days[logged[0][1]] : null;
+  const fmtD = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"Europe/London"});
+  const top = spilt.slice().sort((a,b)=>b[0][1]-a[0][1])[0];
+  const off = logged.filter(([v])=>v[2]).length;
+  const sum = !logged.length ? "Logging hasn't reached this spot yet."
+    : (spilt.length ? `Overflows within 3 km spilled on <b>${spilt.length} of the ${logged.length} days</b> logged since ${esc(fmtD(first))}` +
+        (top ? `, longest on ${esc(fmtD(HIST.days[top[1]]))} (${top[0][1] < 1 ? "under 1 hour" : top[0][1]+" h"}).` : ".")
+      : `No spills from overflows within 3 km on any of the ${logged.length} days logged since ${esc(fmtD(first))}.`) +
+      (off ? ` A nearby monitor was offline on ${off} of those days, so spills could have been missed.` : "");
+  return `<p>${sum}</p><svg id="hist" role="img" aria-label="Daily rain and hours of spilling near ${esc(s.name)}, last ${HIST.days.length} days"></svg>
+    <div class="hkey"><span><i style="background:#0f7fa0"></i>Rain that day (mm)</span><span><i style="background:#dd3b33"></i>Hours an overflow was spilling</span><span><i style="background:repeating-linear-gradient(45deg,#c3d0d4 0 2px,transparent 2px 5px)"></i>Before logging began</span><span><i style="background:#93a6ac;border-radius:50%"></i>Monitor offline</span></div>
+    ${h.long ? `<p class="note">Includes a very long "spill" that may be a monitor fault.</p>` : ""}
+    <p class="note">Spill times are the water companies' own. Rain is the observed estimate for this ~10 km area; the last day or two appear once saved.</p>`;
+}
+function drawHist(s){
+  const el = $("hist"), h = hOf(s); if (!el || !h) return;
+  const W = el.clientWidth || 600, H = 190, n = HIST.days.length, bw = (W-8)/n, mid = 96, top = 18, bot = H-20;
+  const rpeak = Math.max(0, ...h.rain.filter(v=>v!=null)), rmax = Math.max(10, rpeak);
+  const hpeak = Math.max(0, ...h.days.filter(Boolean).map(v=>v[1])), hmax = hpeak > 12 ? 24 : hpeak > 6 ? 12 : 6;
+  let g = `<line x1="0" y1="${mid}" x2="${W}" y2="${mid}" stroke="currentColor" opacity=".3"/>`;
+  HIST.days.forEach((d,i)=>{
+    const x = 4+i*bw, w = Math.max(1,bw-2), v = h.days[i], r = h.rain[i];
+    if (r != null && r > 0) { const rh = r/rmax*(mid-top-4); g += `<rect x="${x.toFixed(1)}" y="${(mid-2-rh).toFixed(1)}" width="${w.toFixed(1)}" height="${rh.toFixed(1)}" fill="#0f7fa0"><title>${esc(d)}: ${r} mm rain</title></rect>`; }
+    if (!v) g += `<rect x="${x.toFixed(1)}" y="${mid+2}" width="${w.toFixed(1)}" height="${bot-mid-2}" fill="url(#hatch)"><title>${esc(d)}: before logging began</title></rect>`;
+    else {
+      if (v[1] > 0) { const sh = Math.max(2, v[1]/hmax*(bot-mid-4)); g += `<rect x="${x.toFixed(1)}" y="${mid+2}" width="${w.toFixed(1)}" height="${sh.toFixed(1)}" fill="#dd3b33"><title>${esc(d)}: ${v[0]} overflow${v[0]===1?"":"s"} spilled, ${v[1]} h with one spilling</title></rect>`; }
+      if (v[2]) g += `<circle cx="${(x+w/2).toFixed(1)}" cy="${bot-4}" r="3" fill="#93a6ac"><title>${esc(d)}: a nearby monitor was offline</title></circle>`;
+    }
+    const dd = new Date(d+"T12:00:00Z");
+    if ((dd.getUTCDay() === 1 && i >= 2 && i <= n-5) || i === n-1) g += `<text x="${(x+w/2).toFixed(1)}" y="${H-5}" font-size="11" text-anchor="${i===n-1?"end":"middle"}" fill="currentColor" opacity=".7">${i===n-1?"Today":esc(dd.toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"}))}</text>`;
+  });
+  g += `<text x="4" y="12" font-size="11" fill="currentColor" opacity=".7">Rain${rpeak?` (wettest day ${rpeak} mm)`:""}</text><text x="4" y="${mid+14}" font-size="11" fill="currentColor" opacity=".7">Spilling (full bar = ${hmax} h)</text>`;
+  el.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  el.innerHTML = `<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" fill="#c3d0d4" opacity=".6"/></pattern></defs>` + g;
 }
 function drawRain(s){
   const el = $("rain"); if (!el) return;
@@ -419,11 +471,12 @@ function drawRain(s){
   h += `<text x="${W-4}" y="12" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">peak ${max} mm/h</text>`;
   el.setAttribute("viewBox",`0 0 ${W} ${H}`); el.innerHTML = h;
 }
-const rro = new ResizeObserver(()=>drawRain(spots.find(x=>x.name===cur)));
+const rro = new ResizeObserver(()=>{ const s = spots.find(x=>x.name===cur); drawRain(s); drawHist(s); });
 function pick(name, setHash){
   if (!spots.some(s=>s.name===name)) return;
   cur = name; drawMap(); drawGrid(); drawList(); drawDetail();
   const r = $("rain"); if (r) rro.observe(r);
+  const hs = $("hist"); if (hs) rro.observe(hs);
   if (setHash) history.replaceState(null, "", "#"+slug(name));
 }
 function fromHash(){ const s = spots.find(x=>"#"+slug(x.name)===location.hash); if (s) pick(s.name, false); }
@@ -451,13 +504,38 @@ if (BATH && BATH.sites && BATH.sites.length){
   function rows(){
     const t = q.value.trim().toLowerCase();
     const f = all.filter(s=>(!sn.value||s.nation===sn.value)&&(!sl.value||s.today===sl.value)&&(!t||s.name.toLowerCase().includes(t)));
-    $("ukrows").innerHTML = f.slice(0,limit).map(s=>`<tr data-id="${esc(s.id)}" class="${s.id===sel?"on":""}">
-      <td><b>${esc(s.name)}</b> <span class="note">${esc(s.nation)}${s.type==="inland"?" · inland":""}</span>${s.reasons&&s.today!=="LOW"?`<span class="why">${esc(s.reasons[0])}</span>`:""}</td>
+    $("ukrows").innerHTML = f.slice(0,limit).map(s=>`<tr data-id="${esc(s.id)}" class="${s.id===sel?"on":""}" tabindex="0" aria-expanded="${s.id===sel}">
+      <td><b>${esc(s.name)}</b> <span class="note">${esc(s.nation)}${s.type==="inland"?" · inland":""}</span>${s.reasons&&s.today!=="LOW"&&s.id!==sel?`<span class="why">${esc(s.reasons[0])}</span>`:""}</td>
       <td><span class="b ${s.today}">${WORD[s.today]}</span></td>
       <td>${s.next.map((l,i)=>`<span class="mini ${l}" title="${esc(ndays[i]?dayName(ndays[i]):"")}: ${WORD[l]}"></span>`).join("")||"–"}</td>
-      <td class="n">${s.rain?s.rain[1]+" mm":"–"}</td><td class="n">${s.live?s.overflows:"no data"}</td></tr>`).join("") ||
+      <td class="n">${s.rain?s.rain[1]+" mm":"–"}</td><td class="n">${s.live?s.overflows:"no data"}</td></tr>${s.id===sel?siteDetail(s):""}`).join("") ||
       `<tr><td colspan="5" class="note">No bathing waters match.</td></tr>`;
     more.hidden = f.length <= limit; more.textContent = `Show more (${f.length-limit} left)`;
+  }
+  /* one bathing water opened up: same story as a Sussex spot, from bathing.json */
+  function siteDetail(s){
+    const out = s.outlook.slice(skip, skip+4), rd = (s.rainDays||[]).slice(skip, skip+4);
+    const plural = (k,w) => `${k} ${w}${k===1?"":"s"}`;
+    const facts = [];
+    if (!s.live) facts.push(`${esc(s.nation)} has no live storm overflow data yet, so this site is never shown as low: only rain is checked.`);
+    else {
+      facts.push(s.overflows ? `${plural(s.overflows,"monitored overflow")} within 3 km.` : "No monitored overflows within 3 km. Overflows further up a river or inside a harbour can still affect the water here.");
+      if (s.spilling && s.spilling.length) facts.push(`Spilling now: ${s.spilling.map(esc).join(", ")}.`);
+      if (s.longSpill) facts.push(`Unusually long "spill" at ${s.longSpill.map(esc).join(", ")}: may be a monitor fault, still counted.`);
+      if (s.offline) facts.push(`${plural(s.offline,"monitor")} offline nearby, so the picture is incomplete.`);
+    }
+    return `<tr class="xd"><td colspan="5">
+      <h4>${esc(s.name)} <span class="note">${esc(s.nation)} · ${s.type==="inland"?"inland water":"coastal"}</span></h4>
+      ${out.length ? `<div class="outlook">${out.map((l,i)=>{ const lv = i===0 ? s.today : l, d = bdays[skip+i];
+        return `<div><span class="d">${esc(d?dayName(d):"")}</span><span class="b ${lv}">${WORD[lv]}</span><span class="mm">${rd[i]==null?"rain unknown":rd[i]+" mm rain"}</span></div>`; }).join("")}</div>` : ""}
+      <ul class="reasons">${(s.reasons&&s.reasons.length?s.reasons:[s.today==="LOW"?"No nearby overflow is spilling or has spilled recently, and little rain is forecast":"No details available"]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+      <div class="figs">
+        <div><strong>${s.rain?s.rain[0]:"–"}</strong><span>mm rain, last 48 h</span></div>
+        <div><strong>${s.rain?s.rain[1]:"–"}</strong><span>mm forecast, next 24 h</span></div>
+        <div><strong>${s.rain?s.rain[2]:"–"}</strong><span>mm forecast, next 48 h</span></div>
+      </div>
+      <p class="note">${facts.join(" ")} The next 3 days are experimental (forecast rain and recent spills nearby). Rain is shared across a ~10 km area.</p>
+    </td></tr>`;
   }
   [q,sn,sl].forEach(el=>el.addEventListener("input",()=>{ limit = 20; rows(); }));
   more.onclick = () => { limit += 80; rows(); };
@@ -484,7 +562,10 @@ if (BATH && BATH.sites && BATH.sites.length){
     us.addEventListener("click", e => { const c = e.target.closest("circle"); if (c) choose(c.dataset.id); });
   }
   const choose = id => { sel = id; const s = all.find(x=>x.id===id); q.value = s ? s.name : ""; sn.value = ""; sl.value = ""; limit = 20; rows(); drawUK(); };
-  $("ukrows").addEventListener("click", e => { const r = e.target.closest("tr[data-id]"); if (r) { sel = r.dataset.id; rows(); drawUK(); } });
+  const toggle = r => { sel = sel===r.dataset.id ? null : r.dataset.id; rows(); drawUK();
+    const again = document.querySelector(`#ukrows tr[data-id="${CSS.escape(r.dataset.id)}"]`); if (again) again.focus({preventScroll:true}); };
+  $("ukrows").addEventListener("click", e => { const r = e.target.closest("tr[data-id]"); if (r) toggle(r); });
+  $("ukrows").addEventListener("keydown", e => { const r = e.target.closest("tr[data-id]"); if (r && (e.key==="Enter"||e.key===" ")) { e.preventDefault(); toggle(r); } });
   rows(); drawUK();
 }
 addEventListener("hashchange", fromHash);

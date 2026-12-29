@@ -153,6 +153,154 @@ def logged_rain(rain_rows, now, max_age_h=2):
 
 
 # --------------------------------------------------------------------------
+# Spill history (the "Spill history" chart per spot)
+# --------------------------------------------------------------------------
+
+HISTORY_DAYS = 30         # days shown in the chart (today included)
+
+
+def load_spill_inputs(spots, state_rows, now, data=DATA, days=HISTORY_DAYS):
+    """(runs, events, state) for analysis/spills.build, cut down to the overflows
+    within RADIUS_KM of any spot and the monthly event files the window needs."""
+    near = {(r["company"], r["id"]) for r in state_rows
+            if _near_any(r, spots)}
+    first_month = (now - dt.timedelta(days=days + 31)).strftime("%Y-%m")
+    events = []
+    for f in sorted((data / "events").glob("*.csv")):
+        if f.stem >= first_month:
+            events.extend(r for r in read_csv(f) if (r["company"], r["id"]) in near)
+    events.sort(key=lambda r: r["run_at"])
+    state = [r for r in state_rows if (r["company"], r["id"]) in near]
+    return read_csv(data / "runs.csv"), events, state
+
+
+def _near_any(r, spots):
+    try:
+        lat, lon = float(r["lat"]), float(r["lon"])
+    except (TypeError, ValueError):
+        return False
+    return any(sr.distance_km(a, b, lat, lon) <= sr.RADIUS_KM for a, b in spots.values())
+
+
+def _merge(iv):
+    out = []
+    for a, b in sorted(iv):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def history_rain(spots, bounds, data=DATA, max_km=15):
+    """{spot: [observed rain mm per day, or None]} from data/rain_history (analysis/rain.py):
+    the spot's ~10 km cell, or the nearest saved cell within max_km. None = no saved
+    rain for that day yet (or the fetch failed): unknown, never dry."""
+    folder = data / "rain_history"
+    cells = {}
+    for r in read_csv(folder / "cells.csv"):
+        try:
+            cells[r["cell"]] = (float(r["lat"]), float(r["lon"]))
+        except (KeyError, TypeError, ValueError):
+            pass
+    pick = {}
+    for name, (lat, lon) in spots.items():
+        near = min(((sr.distance_km(lat, lon, a, b), c) for c, (a, b) in cells.items()), default=None)
+        pick[name] = near[1] if near and near[0] <= max_km else None
+    want = {c for c in pick.values() if c}
+    hours = {}            # (cell, utc hour) -> mm, or None when the fetch failed
+    have = set()          # UTC dates with a saved file
+    first = bounds[0][0].date() - dt.timedelta(days=1) if bounds else None
+    for f in sorted(folder.glob("????-??-??.csv")):
+        try:
+            day = dt.date.fromisoformat(f.stem)
+        except ValueError:
+            continue
+        if first and day < first:
+            continue
+        have.add(day)
+        for r in read_csv(f):
+            if r.get("var") != "obs" or r.get("cell") not in want:
+                continue
+            for h in range(24):
+                v = r.get(f"h{h:02d}", "")
+                t0 = dt.datetime(day.year, day.month, day.day, h, tzinfo=dt.timezone.utc)
+                hours[(r["cell"], t0)] = int(v) / 10 if v not in ("", None) else None
+    out = {}
+    for name in spots:
+        c, row = pick[name], []
+        for a, b in bounds:
+            ts = [a + dt.timedelta(hours=k) for k in range(int((b - a).total_seconds() // 3600))]
+            if not c or not ts or len(ts) < 23 or any(t.date() not in have for t in ts):
+                row.append(None)
+                continue
+            vals = [hours.get((c, t), 0.0) for t in ts]    # missing row in a saved day = dry
+            row.append(None if None in vals else num(sum(vals)))
+        out[name] = row
+    return out
+
+
+def spill_history(spots, runs_rows, events, state_rows, now, days=HISTORY_DAYS, data=DATA):
+    """{"days": [date, ...], "spots": {name: {"days": [[n, h, off] or None], "rain": [mm or None],
+    "long": bool}}}
+
+    Per local (UK) day: n = overflows within RADIUS_KM that spilled that day,
+    h = hours with at least one of them spilling (0-24), off = 1 if a nearby
+    monitor was offline at some point that day. None = before logging began.
+    rain = observed rain that day from the rain history (None = not saved yet).
+    Spill times are the water companies' own (via analysis/spills.py)."""
+    sys.path.insert(0, str(ROOT / "analysis"))
+    import spills as sp
+    spills, offline = sp.build(runs_rows, events, state_rows)
+    first_run = utc(runs_rows[0]["run_at"]) if runs_rows else None
+    last = utc(runs_rows[-1]["run_at"]) if runs_rows else now
+    today = now.astimezone(LOCAL).date()
+    dates = [today - dt.timedelta(days=k) for k in range(days - 1, -1, -1)]
+    bounds = []
+    for d in dates:
+        a = dt.datetime(d.year, d.month, d.day, tzinfo=LOCAL).astimezone(dt.timezone.utc)
+        b = (dt.datetime(d.year, d.month, d.day, tzinfo=LOCAL) + dt.timedelta(days=1)).astimezone(dt.timezone.utc)
+        bounds.append((a, min(b, now)))
+    try:
+        rain = history_rain(spots, bounds, data)
+    except Exception as e:      # rain is context only; spills still shown
+        print(f"WARNING: rain history not read ({e})", file=sys.stderr)
+        rain = {}
+
+    def span(s, end_keys):
+        """(start, end); a lost end counts up to the last poll that saw it spilling."""
+        a = utc(s["start"])
+        b = next((utc(s[k]) for k in end_keys if s.get(k)), None)
+        if b is None and s.get("status") == "ongoing":
+            b = max(last, now)
+        return (a, b) if a and b and b >= a else None
+
+    out = {}
+    for name, (lat, lon) in spots.items():
+        ids = {(r["company"], r["id"]) for r in state_rows if _near_any(r, {name: (lat, lon)})}
+        sp_iv = []
+        for s in spills:
+            key = (s["company"], s["id"])
+            iv = span(s, ("end", "end_min")) if key in ids else None
+            if iv:
+                sp_iv.append((iv, s["flag"] == "long", key))
+        off_iv = [(utc(o["start"]), utc(o["end"]) or now) for o in offline
+                  if (o["company"], o["id"]) in ids and o["start"]]
+        row, long_used = [], False
+        for (a, b) in bounds:
+            if first_run is None or b <= first_run:
+                row.append(None)
+                continue
+            hit = [(max(x, a), min(y, b), oid, lg) for (x, y), lg, oid in sp_iv if x < b and y > a]
+            secs = sum((y - x).total_seconds() for x, y in _merge([(x, y) for x, y, _, _ in hit]))
+            off = int(any(x < b and y > a for x, y in off_iv))
+            long_used = long_used or any(lg for *_, lg in hit)
+            row.append([len({oid for _, _, oid, _ in hit}), num(secs / 3600), off])
+        out[name] = {"days": row, "rain": rain.get(name) or [None] * len(bounds), "long": long_used}
+    return {"days": [d.isoformat() for d in dates], "spots": out}
+
+
+# --------------------------------------------------------------------------
 # Spots
 # --------------------------------------------------------------------------
 
@@ -227,7 +375,7 @@ def compact(o, now, dist=None):
     return c
 
 
-def build(now, state_rows, runs_rows, rains, spots=None):
+def build(now, state_rows, runs_rows, rains, spots=None, history=None):
     spots = spots or sr.SPOTS
     overflows = load_overflows(state_rows)
     run_at, failed = last_run(runs_rows)
@@ -247,6 +395,7 @@ def build(now, state_rows, runs_rows, rains, spots=None):
         "disclaimer": DISCLAIMER,
         "sources": SOURCES,
         "spots": entries,
+        "history": history,
         "overflows": [compact(o, now) for o in sorted(area, key=lambda o: o["id"])],
     }
 
@@ -277,7 +426,12 @@ def main(argv=None):
     if not rains:
         rain_rows = read_csv(DATA / "rain" / f"{now:%Y-%m}.csv")
         rains = logged_rain(rain_rows, now)
-    doc = build(now, state, runs, rains)
+    history = None
+    try:          # the chart is optional: a failure here never stops the file
+        history = spill_history(sr.SPOTS, *load_spill_inputs(sr.SPOTS, state, now), now)
+    except Exception as e:
+        print(f"WARNING: spill history not built ({e})", file=sys.stderr)
+    doc = build(now, state, runs, rains, history=history)
     size = write(doc)
     levels = [s["level"] for s in doc["spots"]]
     print(f"wrote {OUT.relative_to(ROOT)} ({size:,} bytes): "

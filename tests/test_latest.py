@@ -125,6 +125,88 @@ class Latest(unittest.TestCase):
 
 
 
+def ev(run_at, change, oid, status, status_start="", start="", end="", lat=50.781, lon=-0.701):
+    return {"run_at": run_at, "change": change, "company": "Southern Water", "id": oid,
+            "status": str(status), "status_start": status_start, "event_start": start,
+            "event_end": end, "lat": str(lat), "lon": str(lon), "water": "ENGLISH CHANNEL"}
+
+
+class SpillHistory(unittest.TestCase):
+    """The per-spot "Spill history" chart data (spills per day, rain per day)."""
+    RUNS = [{"run_at": "2026-12-20T09:00:00+00:00", "feeds_failed": ""},
+            {"run_at": "2026-12-24T11:58:00+00:00", "feeds_failed": ""}]
+
+    def hist(self, events, state, data=None, days=7):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            return bl.spill_history(SPOTS, self.RUNS, events, state, NOW, days=days, data=Path(data or tmp))
+
+    def test_days_split_and_counted(self):
+        # A: spilled 21 Dec 22:00 -> 22 Dec 02:00 (2 h + 2 h); B far away (ignored)
+        events = [ev("2026-12-21T22:30:00+00:00", "spill_start", "A", 1, "2026-12-21T22:00:00+00:00",
+                     "2026-12-21T22:00:00+00:00"),
+                  ev("2026-12-22T02:30:00+00:00", "spill_stop", "A", 0, "2026-12-22T02:00:00+00:00",
+                     "2026-12-21T22:00:00+00:00", "2026-12-22T02:00:00+00:00"),
+                  ev("2026-12-22T05:00:00+00:00", "spill_start", "B", 1, "2026-12-22T04:00:00+00:00",
+                     "2026-12-22T04:00:00+00:00", lat=51.5, lon=0.1)]
+        state = [state_row("A", 0, ended="2026-12-22T02:00:00+00:00"),
+                 state_row("B", 1, lat=51.5, lon=0.1, start="2026-12-22T04:00:00+00:00")]
+        h = self.hist(events, state)
+        self.assertEqual(h["days"], [f"2026-12-{d}" for d in range(18, 25)])
+        row = h["spots"]["Beach"]["days"]
+        self.assertEqual(row[:2], [None, None])          # 18-19 Dec: before logging began
+        self.assertEqual(row[2], [0, 0, 0])               # 20 Dec: logged, nothing
+        self.assertEqual(row[3], [1, 2, 0])               # 21 Dec: 2 h
+        self.assertEqual(row[4], [1, 2, 0])               # 22 Dec: 2 h (B is too far away)
+        self.assertEqual(h["spots"]["Beach"]["rain"], [None] * 7)   # no rain history: unknown
+        self.assertFalse(h["spots"]["Beach"]["long"])
+
+    def test_overlaps_merge_and_ongoing_runs_to_now(self):
+        # two overflows spilling at once count 1 h, not 2; C still spilling at NOW (12:05)
+        events = [ev("2026-12-23T10:30:00+00:00", "spill_start", "A", 1, "2026-12-23T10:00:00+00:00",
+                     "2026-12-23T10:00:00+00:00"),
+                  ev("2026-12-23T10:30:00+00:00", "spill_start", "C", 1, "2026-12-23T10:00:00+00:00",
+                     "2026-12-23T10:00:00+00:00", lat=50.782),
+                  ev("2026-12-23T11:30:00+00:00", "spill_stop", "A", 0, "2026-12-23T11:00:00+00:00",
+                     "2026-12-23T10:00:00+00:00", "2026-12-23T11:00:00+00:00")]
+        state = [state_row("A", 0, ended="2026-12-23T11:00:00+00:00"),
+                 {**state_row("C", 1, lat=50.782, start="2026-12-23T10:00:00+00:00"),
+                  "event_start": "2026-12-23T10:00:00+00:00"}]
+        row = self.hist(events, state)["spots"]["Beach"]["days"]
+        self.assertEqual(row[5][:2], [2, 14])             # 23 Dec 10:00-24:00, A inside C
+        self.assertEqual(row[6][:2], [1, 12.1])           # 24 Dec 00:00-12:05 (now)
+
+    def test_offline_day_flagged(self):
+        events = [ev("2026-12-22T08:00:00+00:00", "offline", "A", -1, "2026-12-22T07:00:00+00:00"),
+                  ev("2026-12-22T15:00:00+00:00", "back_online", "A", 0, "2026-12-22T14:00:00+00:00")]
+        row = self.hist(events, [state_row("A", 0)])["spots"]["Beach"]["days"]
+        self.assertEqual(row[4], [0, 0, 1])
+        self.assertEqual(row[3][2], 0)
+
+    def test_rain_from_history_cells_saved_days_only(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            rh = Path(tmp) / "rain_history"
+            rh.mkdir()
+            (rh / "cells.csv").write_text("cell,lat,lon,overflows\n508_-5,50.8,-0.75,3\n")
+            hdr = "cell,var," + ",".join(f"h{h:02d}" for h in range(24)) + "\n"
+            wet = "508_-5,obs," + ",".join(["10"] * 12 + ["0"] * 12) + "\n"     # 12 mm
+            fcst = "508_-5,d1," + ",".join(["99"] * 24) + "\n"                  # forecast row: ignored
+            failed = "508_-5,obs," + ",".join([""] * 24) + "\n"
+            for d in ("17", "18", "19", "20", "21"):
+                (rh / f"2026-12-{d}.csv").write_text(hdr)                       # saved, dry
+            (rh / "2026-12-22.csv").write_text(hdr + wet + fcst)
+            (rh / "2026-12-23.csv").write_text(hdr + failed)
+            h = self.hist([], [state_row("A", 0)], data=tmp)
+        # 18-21 dry, 22 wet, 23 failed fetch (unknown), 24 not saved yet (unknown)
+        self.assertEqual(h["spots"]["Beach"]["rain"], [0, 0, 0, 0, 12, None, None])
+
+    def test_build_carries_history(self):
+        d = bl.build(NOW, [state_row("A", 0)], runs(), bl.fetch_rain_all(SPOTS, NOW, fetch=fake_api()),
+                     SPOTS, history={"days": [], "spots": {}})
+        self.assertEqual(d["history"], {"days": [], "spots": {}})
+
+
 class PrototypeBuild(unittest.TestCase):
     def test_snapshot_embeds_data_and_drops_leaflet(self):
         sys.path.insert(0, str(ROOT / "site" / "prototype"))
