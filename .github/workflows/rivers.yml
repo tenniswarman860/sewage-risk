@@ -1,0 +1,48 @@
+name: River mapping
+
+# Manual only. Downloads OS Open Rivers and works out which overflows are
+# upstream of (or in the same harbour/estuary as) each spot
+# (spots/rivers.py -> spots/upstream.csv, spots/UPSTREAM.md).
+# inspect=true prints the GeoPackage layout and commits nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      inspect:
+        description: "Print the data layout only (true/false)"
+        default: "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: river-mapping
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inspect
+        if: ${{ github.event.inputs.inspect == 'true' }}
+        run: python -u spots/rivers.py --inspect
+      - name: Build mapping
+        if: ${{ github.event.inputs.inspect != 'true' }}
+        run: python -u spots/rivers.py
+      - name: Commit
+        if: ${{ github.event.inputs.inspect != 'true' }}
+        run: |
+          git config user.name "river-mapping"
+          git config user.email "river-mapping@users.noreply.github.com"
+          git add spots/upstream.csv spots/UPSTREAM.md
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git commit -q -m "River mapping $(date -u +'%Y-%m-%d')"
+          for try in 1 2 3 4 5; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep 30
+          done
+          echo "Push failed" && exit 1
