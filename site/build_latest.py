@@ -50,7 +50,11 @@ SOURCES = [
     "Storm overflow status: water company feeds via the National Storm Overflow Hub (England) "
     "and Scottish Water (Open Government Licence).",
     "Rainfall: Open-Meteo (open-meteo.com), CC BY 4.0, non-commercial use.",
+    "Rivers: OS Open Rivers, contains OS data © Crown copyright and database right (Open Government Licence).",
 ]
+UPSTREAM_RULE = (f"Overflows within {sr.RADIUS_KM:g} km, plus overflows on rivers and harbour channels "
+                 f"flowing to the spot (up to 20 km along the water; OS Open Rivers). An upstream spill "
+                 f"counts as high within {sr.UPSTREAM_HIGH_KM:g} km, elevated further up.")
 DISCLAIMER = ("A risk guide based on storm overflow monitors and rainfall, not a water quality test "
               "or a safety guarantee. Offline or missing monitors show as unknown.")
 
@@ -182,11 +186,13 @@ def reuse_days(rains, prev_doc, now, max_age_h=6):
 HISTORY_DAYS = 30         # days shown in the chart (today included)
 
 
-def load_spill_inputs(spots, state_rows, now, data=DATA, days=HISTORY_DAYS):
+def load_spill_inputs(spots, state_rows, now, data=DATA, days=HISTORY_DAYS, links=None):
     """(runs, events, state) for analysis/spills.build, cut down to the overflows
-    within RADIUS_KM of any spot and the monthly event files the window needs."""
+    within RADIUS_KM of any spot (or upstream of one, per links) and the monthly
+    event files the window needs."""
+    linked = {i for e in (links or {}).values() for i in e}
     near = {(r["company"], r["id"]) for r in state_rows
-            if _near_any(r, spots)}
+            if r["id"] in linked or _near_any(r, spots)}
     first_month = (now - dt.timedelta(days=days + 31)).strftime("%Y-%m")
     events = []
     for f in sorted((data / "events").glob("*.csv")):
@@ -263,11 +269,11 @@ def history_rain(spots, bounds, data=DATA, max_km=15):
     return out
 
 
-def spill_history(spots, runs_rows, events, state_rows, now, days=HISTORY_DAYS, data=DATA):
+def spill_history(spots, runs_rows, events, state_rows, now, days=HISTORY_DAYS, data=DATA, links=None):
     """{"days": [date, ...], "spots": {name: {"days": [[n, h, off] or None], "rain": [mm or None],
     "long": bool}}}
 
-    Per local (UK) day: n = overflows within RADIUS_KM that spilled that day,
+    Per local (UK) day: n = overflows within RADIUS_KM (or upstream, per links) that spilled that day,
     h = hours with at least one of them spilling (0-24), off = 1 if a nearby
     monitor was offline at some point that day. None = before logging began.
     rain = observed rain that day from the rain history (None = not saved yet).
@@ -300,7 +306,8 @@ def spill_history(spots, runs_rows, events, state_rows, now, days=HISTORY_DAYS, 
 
     out = {}
     for name, (lat, lon) in spots.items():
-        ids = {(r["company"], r["id"]) for r in state_rows if _near_any(r, {name: (lat, lon)})}
+        up = (links or {}).get(name) or {}
+        ids = {(r["company"], r["id"]) for r in state_rows if r["id"] in up or _near_any(r, {name: (lat, lon)})}
         sp_iv = []
         for s in spills:
             key = (s["company"], s["id"])
@@ -348,9 +355,19 @@ def outlook(level_now, rain, spilled_lately):
     return out
 
 
-def spot_entry(name, lat, lon, overflows, rain, now, failed, stale_h):
+def spot_links(spots, path=None, custom=ROOT / "spots" / "custom.csv"):
+    """{spot name: {overflow_id: (river_km, river)}} for Will's spots, via spots/custom.csv ids.
+    None (plain 3 km circle) if the river mapping or the id list is missing."""
+    up = sr.load_upstream(path) if path else sr.load_upstream()
+    ids = {r["name"]: r["id"] for r in read_csv(custom)}
+    if up is None or not ids:
+        return None
+    return {n: up.get(ids.get(n), {}) for n in spots}
+
+
+def spot_entry(name, lat, lon, overflows, rain, now, failed, stale_h, links=None):
     rain_core = {k: rain[k] for k in ("past48", "next24", "next48")} if rain else None
-    r = sr.assess_spot(name, lat, lon, overflows, rain_core, sr.RADIUS_KM, now)
+    r = sr.assess_spot(name, lat, lon, overflows, rain_core, sr.RADIUS_KM, now, links=links)
     level, reasons = r["level"], list(r["reasons"])
     nearby = r["nearby"]
     unknown_why = []
@@ -376,6 +393,7 @@ def spot_entry(name, lat, lon, overflows, rain, now, failed, stale_h):
         "rain": rain_core, "hourly": rain.get("hourly") if rain else None,
         "outlook": outlook(level, rain, spilled_lately),
         "nearby": [compact(o, now, dist=o["dist"]) for o in nearby],
+        "upstream_mapped": links is not None,
     }
 
 
@@ -389,6 +407,10 @@ def compact(o, now, dist=None):
          "endedH": ended_h(o, now)}
     if dist is not None:
         c["dist"] = dist
+        if o.get("river_km") is not None:
+            c["river"], c["riverKm"] = o["river"], o["river_km"]
+        if o.get("up"):
+            c["up"] = True        # beyond 3 km, but upstream on a river flowing to the spot
     else:
         c["lat"], c["lon"] = round(o["lat"], 5), round(o["lon"], 5)
     if o["status"] == 1 and o["status_start"]:
@@ -398,21 +420,25 @@ def compact(o, now, dist=None):
     return c
 
 
-def build(now, state_rows, runs_rows, rains, spots=None, history=None):
+def build(now, state_rows, runs_rows, rains, spots=None, history=None, links=None):
+    """links: {spot name: {overflow_id: (river_km, river)}} (spot_links); None = 3 km circle only."""
     spots = spots or sr.SPOTS
     overflows = load_overflows(state_rows)
     run_at, failed = last_run(runs_rows)
     age_h = (now - run_at).total_seconds() / 3600 if run_at else 999
     stale_h = age_h if age_h > STALE_H else None
-    entries = [spot_entry(n, lat, lon, overflows, rains.get(n), now, failed, stale_h)
+    entries = [spot_entry(n, lat, lon, overflows, rains.get(n), now, failed, stale_h,
+                          links=None if links is None else links.get(n, {}))
                for n, (lat, lon) in spots.items()]
-    area = [o for o in overflows
-            if any(sr.distance_km(lat, lon, o["lat"], o["lon"]) <= AREA_KM for lat, lon in spots.values())]
+    linked = {i for e in (links or {}).values() for i in e}
+    area = [o for o in overflows if o["id"] in linked
+            or any(sr.distance_km(lat, lon, o["lat"], o["lon"]) <= AREA_KM for lat, lon in spots.values())]
     return {
         "generated": now.isoformat(timespec="seconds"),
         "data_as_of": run_at.isoformat(timespec="seconds") if run_at else None,
         "feeds_failed": sorted(failed),
         "radius_km": sr.RADIUS_KM,
+        "upstream_rule": UPSTREAM_RULE if links is not None else None,
         "outlook_method": "experimental rain rule (10 mm/day: watch, 20 mm/day: elevated, "
                           "where a nearby overflow spilled in the last 90 days); not yet validated",
         "disclaimer": DISCLAIMER,
@@ -454,12 +480,19 @@ def main(argv=None):
             reused = reuse_days(rains, json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else None, now)
         except Exception as e:
             print(f"WARNING: previous daily rain not reused ({e})", file=sys.stderr)
+    links = None
+    try:          # river mapping is optional: without it, the 3 km circle only
+        links = spot_links(sr.SPOTS)
+    except Exception as e:
+        print(f"WARNING: upstream mapping not used ({e})", file=sys.stderr)
     history = None
     try:          # the chart is optional: a failure here never stops the file
-        history = spill_history(sr.SPOTS, *load_spill_inputs(sr.SPOTS, state, now), now)
+        history = spill_history(sr.SPOTS, *load_spill_inputs(sr.SPOTS, state, now, links=links), now,
+                                links=links)
+        history["upstream"] = links is not None
     except Exception as e:
         print(f"WARNING: spill history not built ({e})", file=sys.stderr)
-    doc = build(now, state, runs, rains, history=history)
+    doc = build(now, state, runs, rains, history=history, links=links)
     if reused:
         doc["rain_days_from"] = reused.isoformat(timespec="seconds")   # daily rain from an earlier fetch
     size = write(doc)

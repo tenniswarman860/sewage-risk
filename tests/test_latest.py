@@ -158,6 +158,12 @@ class SpillHistory(unittest.TestCase):
         self.assertEqual(row[2], [0, 0, 0])               # 20 Dec: logged, nothing
         self.assertEqual(row[3], [1, 2, 0])               # 21 Dec: 2 h
         self.assertEqual(row[4], [1, 2, 0])               # 22 Dec: 2 h (B is too far away)
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:   # B upstream on a river to the spot: counts
+            state[1]["event_start"] = "2026-12-22T04:00:00+00:00"
+            h = bl.spill_history(SPOTS, self.RUNS, events, state, NOW, days=7, data=Path(tmp),
+                                 links={"Beach": {"B": (9.0, "R")}})
+        self.assertEqual(h["spots"]["Beach"]["days"][4][0], 2)
         self.assertEqual(h["spots"]["Beach"]["rain"], [None] * 7)   # no rain history: unknown
         self.assertFalse(h["spots"]["Beach"]["long"])
 

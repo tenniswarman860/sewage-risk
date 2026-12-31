@@ -194,9 +194,9 @@ footer a{color:inherit}
         <select id="ukn" aria-label="Nation"><option value="">All nations</option></select>
         <select id="ukf" aria-label="Risk level"><option value="">All levels</option></select>
       </div>
-      <div class="scroll"><table class="t"><thead><tr><th>Bathing water</th><th>Today</th><th>Next 3 days</th><th class="n">Rain next 24 h</th><th class="n">Overflows ≤3 km</th></tr></thead><tbody id="ukrows"></tbody></table></div>
+      <div class="scroll"><table class="t"><thead><tr><th>Bathing water</th><th>Today</th><th>Next 3 days</th><th class="n">Rain next 24 h</th><th class="n">Overflows nearby or upstream</th></tr></thead><tbody id="ukrows"></tbody></table></div>
       <button type="button" class="more" id="ukmore" hidden>Show more</button>
-      <p class="note">Tap a bathing water for its reasons, rain and 3-day outlook. Same rules as the spots above. Wales and Northern Ireland have no live overflow data yet, so they show as unknown unless heavy rain is forecast. Rain is shared across a ~10 km grid. Overflows upstream on rivers aren't counted yet.</p>
+      <p class="note">Tap a bathing water for its reasons, rain and 3-day outlook. Same rules as the spots above. Wales and Northern Ireland have no live overflow data yet, so they show as unknown unless heavy rain is forecast. Rain is shared across a ~10 km grid. Overflows upstream on rivers and inside harbours count too (Great Britain; mapped from OS Open Rivers).</p>
     </div>
   </div>
 </div></section>
@@ -205,13 +205,13 @@ footer a{color:inherit}
   <h2>How the risk level is worked out</h2>
   <div class="steps">
     <div><h3>Live overflow monitors</h3><p>Storm overflows in England and Scotland have monitors. Water companies publish when each one starts and stops spilling. We check every hour.</p></div>
-    <div><h3>Distance to the spot</h3><p>Overflows within 3 km count. Spilling now: <b>high</b>. Stopped in the last 48 hours: <b>elevated</b>. Monitor offline or data missing: <b>unknown</b>, never green.</p></div>
+    <div><h3>Distance to the spot</h3><p>Overflows within 3 km count, and so do overflows up to 20 km up a river or harbour channel that flows to the spot. Spilling now: <b>high</b> (further than 10 km upstream: <b>elevated</b>). Stopped in the last 48 hours: <b>elevated</b> (far upstream: <b>watch</b>). Monitor offline or data missing: <b>unknown</b>, never green.</p></div>
     <div><h3>Rain, past and forecast</h3><p>Heavy rain is what triggers spills. 10 mm or more forecast in a day near overflows that spilled recently: <b>watch</b>. 20 mm or more: <b>elevated</b>.</p></div>
     <div><h3>Testing the forecast</h3><p>Every check is logged. We're measuring how well rain forecasts predict spills a day or two ahead, overflow by overflow, before relying on them.</p></div>
   </div>
-  <p class="warn"><b>A risk guide, not a safety guarantee.</b> Monitor data shows when an overflow is triggered, not measured water quality. Rivers and tides carry pollution further than 3 km, and offline monitors leave gaps. If in doubt, stay out, especially after heavy rain.</p>
+  <p class="warn"><b>A risk guide, not a safety guarantee.</b> Monitor data shows when an overflow is triggered, not measured water quality. Tides and currents carry pollution along the coast too, and offline monitors leave gaps. If in doubt, stay out, especially after heavy rain.</p>
 </div></section>
-<footer id="footer">Overflow data: water company feeds via the National Storm Overflow Hub (England) and Scottish Water. Bathing water list: Environment Agency, Natural Resources Wales, SEPA and DAERA (Open Government Licence). Rain: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). <span id="mapsrc"></span> Unknown (grey) means a nearby monitor is offline or data is missing: never read it as safe. Preview, not for public use.</footer>
+<footer id="footer">Overflow data: water company feeds via the National Storm Overflow Hub (England) and Scottish Water. Bathing water list: Environment Agency, Natural Resources Wales, SEPA and DAERA (Open Government Licence). Rain: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Rivers: OS Open Rivers, contains OS data © Crown copyright and database right. <span id="mapsrc"></span> Unknown (grey) means a nearby monitor is offline or data is missing: never read it as safe. Preview, not for public use.</footer>
 
 <script>window.EMBED = null; /*EMBED*/</script>
 <script>
@@ -248,6 +248,9 @@ const USE_L = LIVE && !!window.L && !/[?&]map=simple/.test(location.search);
 if (!USE_L && !LAND) { try { LAND = await fetch("assets/land_chichester.json").then(r=>r.json()); } catch(e) { LAND = []; } }
 
 const ASOF = new Date(DATA.data_as_of || DATA.generated || DATA.snapshot);
+/* river mapping (spots/upstream.csv): overflows upstream on rivers and harbour channels count too */
+const UPM = !!DATA.upstream_rule, SCOPE = UPM ? "nearby or upstream" : "within 3 km";
+const where = o => o.up ? `${o.riverKm} km upstream${o.river ? " on "+esc(o.river) : ""}` : `${o.dist} km${o.river ? " · "+esc(o.river) : ""}`;
 const ageH = (Date.now() - ASOF) / 36e5;
 const STALE = LIVE && ageH > STALE_H;
 const TODAY = LIVE ? londonDay(new Date()) : londonDay(ASOF);
@@ -376,7 +379,7 @@ function drawList(){
     `<li><button type="button" data-n="${esc(s.name)}" aria-pressed="${s.name===cur}">
       <span class="nm">${saved.includes(s.name)?'<span class="star" aria-label="saved">★</span> ':""}${esc(s.name)}</span>
       <span class="b ${s.level}">${WORD[s.level]}</span>
-      <span class="rn">${s.outlook.slice(1).map(o=>`<span class="mini ${o.level}" title="${esc(dayName(o.date))}: ${WORD[o.level]}"></span>`).join("")} ${r24(s)==null?"Rain unavailable":r24(s)+" mm rain next 24 h"} · ${s.nearby.length} overflow${s.nearby.length===1?"":"s"} within 3 km</span></button></li>`).join("");
+      <span class="rn">${s.outlook.slice(1).map(o=>`<span class="mini ${o.level}" title="${esc(dayName(o.date))}: ${WORD[o.level]}"></span>`).join("")} ${r24(s)==null?"Rain unavailable":r24(s)+" mm rain next 24 h"} · ${s.nearby.length} overflow${s.nearby.length===1?"":"s"} ${SCOPE}</span></button></li>`).join("");
 }
 $("list").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pick(b.dataset.n, true); });
 function ago(h){ if (h==null) return "no record"; if (h<1) return "under 1 h ago"; if (h<48) return h+" h ago"; const d=Math.round(h/24); return d<60? d+" days ago" : Math.round(d/30.4)+" months ago"; }
@@ -390,12 +393,12 @@ function ovState(o){
 }
 function drawDetail(){
   const s = spots.find(x=>x.name===cur), isSaved = saved.includes(s.name);
-  const rows = s.nearby.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.water)}</td><td class="n">${o.dist} km</td><td>${ovState(o)}</td></tr>`).join("");
+  const rows = s.nearby.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.water)}</td><td class="n">${where(o)}</td><td>${ovState(o)}</td></tr>`).join("");
   $("detail").innerHTML = `
     <div class="dhead"><h2>${esc(s.name)}</h2>
       <button type="button" class="save" id="save" aria-pressed="${isSaved}">${isSaved?"★ Saved":"☆ Save spot"}</button></div>
     ${s.outlook.length ? `<div class="outlook">${s.outlook.map(o=>`<div><span class="d">${esc(dayName(o.date))}</span><span class="b ${o.level}">${WORD[o.level]}</span><span class="mm">${o.rain_mm==null?"rain unknown":o.rain_mm+" mm rain"}</span></div>`).join("")}</div>
-      <p class="note">The next 3 days are experimental: based on forecast rain and whether overflows within 3 km have spilled in the last 90 days.</p>`
+      <p class="note">The next 3 days are experimental: based on forecast rain and whether overflows ${SCOPE} have spilled in the last 90 days.</p>`
       : `<p><span class="b ${s.level}">${WORD[s.level]}</span> <span class="note">now. No outlook: rain data is unavailable.</span></p>`}
     <h3>Why it's ${WORD[s.level].toLowerCase()} now</h3>
     <ul class="reasons">${s.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
@@ -403,13 +406,13 @@ function drawDetail(){
     <div class="figs">
       <div><strong>${s.rain?s.rain.past48:"–"}</strong><span>mm rain, last 48 h</span></div>
       <div><strong>${s.rain?s.rain.next24:"–"}</strong><span>mm forecast, next 24 h</span></div>
-      <div><strong>${s.nearby.filter(o=>o.status===1).length}</strong><span>overflows spilling within 3 km</span></div>
+      <div><strong>${s.nearby.filter(o=>o.status===1).length}</strong><span>overflows spilling ${SCOPE}</span></div>
     </div>
     <h3>Rain, 48 hours either side of now</h3>
     ${s.hourly ? `<svg id="rain" role="img" aria-label="Hourly rainfall chart, 48 hours observed and 48 hours forecast"></svg>` : `<p class="note">Hourly rain isn't available right now.</p>`}
-    <h3>Overflows within 3 km</h3>
-    ${s.nearby.length ? `<div class="scroll"><table class="t"><thead><tr><th>Overflow</th><th>Drains into</th><th class="n">Distance</th><th>Last spill ended</th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<p class="note">None within 3 km. Overflows further away, or upstream in a harbour or river, can still affect the water here. Mapping that is the next step.</p>`}
+    <h3>Overflows ${UPM ? "nearby and upstream" : "within 3 km"}</h3>
+    ${s.nearby.length ? `<div class="scroll"><table class="t"><thead><tr><th>Overflow</th><th>Drains into</th><th class="n">Distance${UPM ? " (along the river if upstream)" : ""}</th><th>Last spill ended</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<p class="note">${UPM ? "No monitored overflows within 3 km or upstream on a river or harbour channel. Outfalls further along the coast can still affect the water here." : "None within 3 km. Overflows further away, or upstream in a harbour or river, can still affect the water here."}</p>`}
     <h3>Spill history</h3>
     ${histBlock(s)}`;
   $("save").onclick = () => { saved = saved.includes(s.name) ? saved.filter(x=>x!==s.name) : saved.concat(s.name); store(); drawGrid(); drawList(); drawDetail(); };
@@ -427,10 +430,11 @@ function histBlock(s){
   const fmtD = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"Europe/London"});
   const top = spilt.slice().sort((a,b)=>b[0][1]-a[0][1])[0];
   const off = logged.filter(([v])=>v[2]).length;
+  const inn = HIST.upstream ? "nearby or upstream" : "within 3 km";
   const sum = !logged.length ? "Logging hasn't reached this spot yet."
-    : (spilt.length ? `Overflows within 3 km spilled on <b>${spilt.length} of the ${logged.length} days</b> logged since ${esc(fmtD(first))}` +
+    : (spilt.length ? `Overflows ${inn} spilled on <b>${spilt.length} of the ${logged.length} days</b> logged since ${esc(fmtD(first))}` +
         (top ? `, longest on ${esc(fmtD(HIST.days[top[1]]))} (${top[0][1] < 1 ? "under 1 hour" : top[0][1]+" h"}).` : ".")
-      : `No spills from overflows within 3 km on any of the ${logged.length} days logged since ${esc(fmtD(first))}.`) +
+      : `No spills from overflows ${inn} on any of the ${logged.length} days logged since ${esc(fmtD(first))}.`) +
       (off ? ` A nearby monitor was offline on ${off} of those days, so spills could have been missed.` : "");
   return `<p>${sum}</p><svg id="hist" role="img" aria-label="Daily rain and hours of spilling near ${esc(s.name)}, last ${HIST.days.length} days"></svg>
     <div class="hkey"><span><i style="background:#0f7fa0"></i>Rain that day (mm)</span><span><i style="background:#dd3b33"></i>Hours an overflow was spilling</span><span><i style="background:repeating-linear-gradient(45deg,#c3d0d4 0 2px,transparent 2px 5px)"></i>Before logging began</span><span><i style="background:#93a6ac;border-radius:50%"></i>Monitor offline</span></div>
@@ -487,6 +491,7 @@ if (BATH && BATH.sites && BATH.sites.length){
   $("uk").hidden = false;
   const bdays = BATH.days || [];
   const skip = Math.max(0, bdays.findIndex(d => d >= TODAY));     // file from yesterday: shift the days
+  const BUP = !!BATH.upstream_rule;
   const all = BATH.sites.map(s => ({...s, today: skip ? (s.outlook[skip] ? noGreen(s.outlook[skip]) : "UNKNOWN") : s.level,
                                          next: s.outlook.slice(skip+1, skip+4)}))
     .sort((a,b)=>ORDER.indexOf(a.today)-ORDER.indexOf(b.today) || a.name.localeCompare(b.name));
@@ -495,7 +500,7 @@ if (BATH && BATH.sites && BATH.sites.length){
   const cnt = (arr,l) => arr.filter(s=>s.today===l).length;
   const ahead = all.filter(s=>s.live && s.today!=="HIGH" && s.next.some(l=>l==="WATCH"||l==="ELEVATED")).length;
   $("uksub").textContent = `${all.length} designated bathing waters, checked against storm overflow monitors and rain at ${fmtT(new Date(BATH.data_as_of||BATH.generated))}. ` +
-    `${cnt(all,"HIGH")} have an overflow spilling within 3 km right now` + (ahead ? `; rain over the next 3 days could raise the risk at ${ahead} in England and Scotland.` : ".");
+    `${cnt(all,"HIGH")} have an overflow spilling ${BUP ? "within 3 km or up to 10 km upstream" : "within 3 km"} right now` + (ahead ? `; rain over the next 3 days could raise the risk at ${ahead} in England and Scotland.` : ".");
   $("uknations").innerHTML = nations.map(n=>{ const a = all.filter(s=>s.nation===n);
     return `<div><b>${esc(n)} (${a.length})</b>${ORDER.filter(l=>cnt(a,l)).map(l=>`<span class="b ${l}">${cnt(a,l)} ${WORD[l].toLowerCase()}</span>`).join(" ")}</div>`; }).join("");
   const sn = $("ukn"), sl = $("ukf"), q = $("ukq"), more = $("ukmore");
@@ -520,7 +525,8 @@ if (BATH && BATH.sites && BATH.sites.length){
     const facts = [];
     if (!s.live) facts.push(`${esc(s.nation)} has no live storm overflow data yet, so this site is never shown as low: only rain is checked.`);
     else {
-      facts.push(s.overflows ? `${plural(s.overflows,"monitored overflow")} within 3 km.` : "No monitored overflows within 3 km. Overflows further up a river or inside a harbour can still affect the water here.");
+      facts.push(BUP ? (s.overflows ? `${plural(s.overflows,"monitored overflow")} within 3 km or upstream` + (s.upstream ? ` (${s.upstream} of them further up a river or harbour channel).` : ".") : "No monitored overflows within 3 km or upstream on a river or harbour channel.")
+        : s.overflows ? `${plural(s.overflows,"monitored overflow")} within 3 km.` : "No monitored overflows within 3 km. Overflows further up a river or inside a harbour can still affect the water here.");
       if (s.spilling && s.spilling.length) facts.push(`Spilling now: ${s.spilling.map(esc).join(", ")}.`);
       if (s.longSpill) facts.push(`Unusually long "spill" at ${s.longSpill.map(esc).join(", ")}: may be a monitor fault, still counted.`);
       if (s.offline) facts.push(`${plural(s.offline,"monitor")} offline nearby, so the picture is incomplete.`);

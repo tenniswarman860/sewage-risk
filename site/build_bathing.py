@@ -172,9 +172,13 @@ def cell_rain(entry, now):
 # Sites
 # --------------------------------------------------------------------------
 
-def site_entry(s, grid, rain, now, failed, stale_h):
+def site_entry(s, grid, rain, now, failed, stale_h, links=None, by_id=None):
     live = s["nation"] in LIVE_NATIONS
-    e = bl.spot_entry(s["name"], s["lat"], s["lon"], near(grid, s["lat"], s["lon"]), rain, now, failed, stale_h)
+    cand = near(grid, s["lat"], s["lon"])
+    if links and by_id:          # upstream overflows beyond the grid neighbourhood
+        seen = {o["id"] for o in cand}
+        cand += [by_id[i] for i in links if i in by_id and i not in seen]
+    e = bl.spot_entry(s["name"], s["lat"], s["lon"], cand, rain, now, failed, stale_h, links=links)
     level, reasons, outlook = e["level"], e["reasons"], e["outlook"]
     if not live:
         who = NO_LIVE.get(s["nation"], "the local water company")
@@ -192,19 +196,24 @@ def site_entry(s, grid, rain, now, failed, stale_h):
            "rainDays": [o["rain_mm"] for o in outlook],
            "rain": [e["rain"][k] for k in ("past48", "next24", "next48")] if e["rain"] else None,
            "overflows": len(nearby),
+           "upstream": sum(1 for o in nearby if o.get("up")),
            "spilling": [o["id"] for o in nearby if o["status"] == 1],
            "longSpill": [o["id"] for o in nearby if o.get("long")],
            "offline": sum(1 for o in nearby if o["status"] == -1)}
     if not out["longSpill"]:
         del out["longSpill"]
+    if not out["upstream"]:
+        del out["upstream"]
     if level != "LOW":
         out["reasons"] = reasons
     return out
 
 
-def build(now, sites, state_rows, runs_rows, cache):
+def build(now, sites, state_rows, runs_rows, cache, upstream=None):
+    """upstream: {site id: {overflow_id: (river_km, river)}} (sr.load_upstream); None = 3 km only."""
     overflows = bl.load_overflows(state_rows)
     grid = index_overflows(overflows)
+    by_id = {o["id"]: o for o in overflows}
     run_at, failed = bl.last_run(runs_rows)
     age = (now - run_at).total_seconds() / 3600 if run_at else 999
     stale_h = age if age > bl.STALE_H else None
@@ -213,13 +222,15 @@ def build(now, sites, state_rows, runs_rows, cache):
     for s in sites:
         if s["cell"] not in rains:
             rains[s["cell"]] = cell_rain(cache.get(s["cell"]), now)
-        entries.append(site_entry(s, grid, rains[s["cell"]], now, failed, stale_h))
+        links = None if upstream is None else upstream.get(s["id"], {})
+        entries.append(site_entry(s, grid, rains[s["cell"]], now, failed, stale_h, links, by_id))
     today = now.astimezone(bl.LOCAL).date()
     return {
         "generated": now.isoformat(timespec="seconds"),
         "data_as_of": run_at.isoformat(timespec="seconds") if run_at else None,
         "feeds_failed": sorted(failed),
         "radius_km": sr.RADIUS_KM,
+        "upstream_rule": bl.UPSTREAM_RULE if upstream is not None else None,
         "days": [(today + dt.timedelta(days=k)).isoformat() for k in range(bl.OUTLOOK_DAYS)],
         "rain_fields": "rain = [past 48 h, next 24 h, next 48 h] mm; rainDays = mm per outlook day "
                        "(shared ~10 km grid cell)",
@@ -260,7 +271,12 @@ def main(argv=None):
         ok, bad = refresh({s["cell"] for s in sites}, cache, now)
         print(f"rain: {ok} cells fetched, {bad} failed, {len(cache)} cached ({time.time() - t:.0f} s)")
         save_cache(cache)
-    doc = build(now, sites, state, bl.read_csv(bl.DATA / "runs.csv"), cache)
+    upstream = None
+    try:          # river mapping is optional: without it, the 3 km circle only
+        upstream = sr.load_upstream()
+    except Exception as e:
+        print(f"WARNING: upstream mapping not used ({e})", file=sys.stderr)
+    doc = build(now, sites, state, bl.read_csv(bl.DATA / "runs.csv"), cache, upstream)
     size = write(doc)
     levels = [s["level"] for s in doc["sites"]]
     print(f"wrote {OUT.relative_to(ROOT)} ({size:,} bytes, {len(levels)} sites): "

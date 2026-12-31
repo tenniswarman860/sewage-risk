@@ -75,6 +75,8 @@ ACTIVE_LAST_DAYS = 90      # "has spilled recently" window for rain warnings
 RAIN_WATCH_MM = 10.0       # forecast rain (next 24h) that triggers WATCH
 RAIN_ELEVATED_MM = 20.0    # forecast rain (next 24h) that triggers ELEVATED
 RAIN_RECENT_MM = 15.0      # rain in the last 48h that triggers WATCH
+UPSTREAM_HIGH_KM = 10.0    # a spill this far up the river (or closer) counts as HIGH; further: ELEVATED
+UPSTREAM_CSV = Path(__file__).with_name("spots") / "upstream.csv"   # from spots/rivers.py
 LONG_SPILL_DAYS = 14       # "spilling" longer than this: flagged as a possible monitor fault
                            # (still counted as HIGH: the cautious choice)
 
@@ -194,13 +196,50 @@ def is_long_spill(o, now):
     return h is not None and h > LONG_SPILL_DAYS * 24
 
 
-def assess_spot(name, lat, lon, overflows, rain, radius_km, now):
+def load_upstream(path=UPSTREAM_CSV):
+    """{spot_id: {overflow_id: (river_km, river name)}} from spots/upstream.csv (how=river rows:
+    overflows that discharge into a watercourse flowing to the spot). None if the file is missing."""
+    import csv
+    path = Path(path)
+    if not path.exists():
+        return None
+    out = {}
+    with path.open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r.get("how") != "river":
+                continue
+            try:
+                km = float(r["river_km"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            out.setdefault(r["spot_id"], {})[r["overflow_id"]] = (km, (r.get("river") or "").strip())
+    return out
+
+
+def _where(o):
+    if o.get("up"):
+        return f"{o['river_km']:g} km upstream on {o['river'] or 'an unnamed watercourse'}"
+    return f"{o['dist']} km away"
+
+
+def assess_spot(name, lat, lon, overflows, rain, radius_km, now, links=None):
+    """links: {overflow_id: (river_km, river)} for overflows upstream of the spot (spots/upstream.csv).
+    Those beyond radius_km count too: a spill up to UPSTREAM_HIGH_KM along the river is HIGH,
+    further up ELEVATED (diluted and hours away); a recent one ELEVATED / WATCH."""
     nearby = []
     for o in overflows:
         d = distance_km(lat, lon, o["lat"], o["lon"])
-        if d <= radius_km:
-            nearby.append(dict(o, dist=round(d, 1)))
-    nearby.sort(key=lambda o: o["dist"])
+        link = links.get(o["id"]) if links else None
+        if d <= radius_km or link:
+            e = dict(o, dist=round(d, 1))
+            if link:
+                e["river_km"], e["river"] = round(link[0], 1), link[1]
+                if d > radius_km:
+                    e["up"] = True
+            nearby.append(e)
+    nearby.sort(key=lambda o: (o.get("up", False), o.get("river_km", 0) if o.get("up") else o["dist"]))
+    far = lambda o: o.get("up") and o["river_km"] > UPSTREAM_HIGH_KM   # noqa: E731
+    scope = f"within {radius_km} km" + (" or upstream" if links is not None else "")
 
     level = "LOW"
     reasons = []
@@ -229,9 +268,12 @@ def assess_spot(name, lat, lon, overflows, rain, radius_km, now):
         if is_long_spill(o, now):
             since += (". That is unusually long: it may be a monitor fault or a long-running "
                       "groundwater spill, so we still treat it as spilling")
-        raise_to("HIGH", f"Overflow {o['id']} is spilling now, {o['dist']} km away into {o['water'] or 'unknown water'}{since}")
+        into = "" if o.get("up") else f" into {o['water'] or 'unknown water'}"
+        raise_to("ELEVATED" if far(o) else "HIGH",
+                 f"Overflow {o['id']} is spilling now, {_where(o)}{into}{since}")
     for o, h in recent:
-        raise_to("ELEVATED", f"Overflow {o['id']} stopped spilling {fmt_hours(h)} ago, {o['dist']} km away")
+        raise_to("WATCH" if far(o) else "ELEVATED",
+                 f"Overflow {o['id']} stopped spilling {fmt_hours(h)} ago, {_where(o)}")
     if rain:
         if rain["next24"] >= RAIN_ELEVATED_MM and spilled_lately:
             raise_to("ELEVATED", f"{rain['next24']} mm of rain forecast in 24h, and {len(spilled_lately)} nearby overflow(s) spilled in the last {ACTIVE_LAST_DAYS} days")
@@ -242,9 +284,9 @@ def assess_spot(name, lat, lon, overflows, rain, radius_km, now):
     if offline:
         reasons.append(f"{len(offline)} nearby monitor(s) offline, so the picture may be incomplete")
     if not nearby:
-        reasons.append(f"No monitored overflows within {radius_km} km")
+        reasons.append(f"No monitored overflows {scope}")
     elif level == "LOW":
-        reasons.append(f"{len(nearby)} overflow(s) within {radius_km} km, none spilling or recently spilled")
+        reasons.append(f"{len(nearby)} overflow(s) {scope}, none spilling or recently spilled")
 
     return {"spot": name, "level": level, "reasons": reasons, "rain": rain,
             "nearby": nearby, "active": len(active), "offline": len(offline)}
