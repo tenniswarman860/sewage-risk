@@ -365,10 +365,16 @@ def main():
     for company, fetch in all_feeds().items():
         try:
             rows = fetch()
+            if len({r["id"] for r in rows}) < len(rows):
+                # Repeated ids: the feed changed while we paged through it, so some
+                # overflows came twice and others were skipped. Try once more.
+                print(f"WARNING: {company} returned repeated overflow ids; fetching again", file=sys.stderr)
+                rows = fetch()
+            rows = list({r["id"]: r for r in rows}.values())     # one row per overflow
             before = known_counts.get(company, 0)
             if before and len(rows) < SHRINK_LIMIT * before:
                 raise RuntimeError(f"returned only {len(rows)} of {before} known overflows "
-                                   "(partial response?)")
+                                   "(partial or inconsistent response?)")
             for r in rows:
                 current[(company, r["id"])] = {k: str(v) for k, v in r.items()}
             ok.append(company)

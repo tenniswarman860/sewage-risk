@@ -147,6 +147,33 @@ class MainRun(unittest.TestCase):
         self.assertEqual(runs[-1]["offline"], "11")
         self.assertEqual(runs[-1]["feeds_ok"], "2")
 
+    def test_repeated_ids_refetched_then_counted_once(self):
+        """A feed paged while it was republished: ids repeat, others go missing (Severn Trent, 31 Dec)."""
+        row = lambda i: {"company": "Southern Water", "id": f"S{i}", "status": "0", "status_start": "",  # noqa: E731
+                         "event_start": "", "event_end": "", "lat": 50.8, "lon": -0.8, "water": "Sea"}
+        good = [row(i) for i in range(20)]
+        bad = [row(i) for i in range(15)] + [row(i) for i in range(5)]     # 20 rows, only 15 distinct
+        self.run_with([], good, NOW)
+        calls = []
+
+        def run(*pages):
+            feeds = {"Southern Water": lambda: calls.append(1) or [dict(r) for r in pages[len(calls) - 1]],
+                     "Thames Water": lambda: [dict(row(0), company="Thames Water", id="T1")]}
+            with mock.patch.object(logger, "all_feeds", return_value=feeds), \
+                    redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                logger.main()
+
+        run(bad, good)                       # retry gets a clean copy
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(self.read("state.csv")), 21)
+        self.assertEqual(self.read("runs.csv")[-1]["feeds_failed"], "")
+        calls.clear()
+        run(bad, bad)                        # still inconsistent: 15 of 20 is a failed feed, state kept
+        self.assertEqual(len(self.read("state.csv")), 21)
+        self.assertEqual(self.read("runs.csv")[-1]["feeds_failed"], "Southern Water")
+        month = f"{dt.datetime.now(UTC):%Y-%m}.csv"
+        self.assertEqual([e["change"] for e in self.read(f"events/{month}")], [])   # T1: first run, no "new"
+
 
 if __name__ == "__main__":
     unittest.main()
