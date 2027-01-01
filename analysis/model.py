@@ -8,7 +8,9 @@ recently" alerts on held-out days.
 Reads analysis/out/spills.csv, offline.csv, coverage.csv (from spills.py) and
 data/rain_history/ (from rain.py). Writes analysis/out/model_results.csv and
 analysis/out/model_summary.json and analysis/out/model_groups.csv (scores split
-by kind of receiving water and by company), used by report.py. Standard library + numpy.
+by kind of receiving water and by company) and analysis/out/model_spots.csv
+(scores per bathing water instead of per overflow, with the 3 km circle alone
+and with upstream overflows from spots/upstream.csv), used by report.py. Standard library + numpy.
 
 The question, for each England overflow and each 6-hour block of the day
 (00-06, 06-12, 12-18, 18-24 UTC): will it spill at any point in that block?
@@ -88,6 +90,12 @@ OWN_MIN_SPILLS = 2       # training spill blocks needed for an overflow's own th
 DAILY_MIN_TRAIN_DAYS = 3  # day-by-day test: days of training before a day is scored
 DAILY_FIELDS = ["lead_h", "day", "method", "train_days", "mean_rain_mm", "rows", "spill_blocks", "alerts",
                 "hits", "misses", "false_alarms", "hit_rate", "false_alarm_share", "csi"]
+# Spot-level test: which overflows count for each bathing water (spots/upstream.csv).
+UPSTREAM = HERE.parent / "spots" / "upstream.csv"
+NEAR_KM = 3.0
+SPOT_AREAS = ("3 km", "3 km + upstream")
+SPOT_FIELDS = ["lead_h", "test", "area", "method", "spots", "rows", "spill_blocks", "alerts", "hits",
+               "misses", "false_alarms", "hit_rate", "false_alarm_share", "csi"]
 RESULT_FIELDS = ["lead_h", "method", "rows", "spill_blocks", "alerts", "hits", "misses",
                  "false_alarms", "hit_rate", "false_alarm_share", "csi"]
 
@@ -352,6 +360,44 @@ def group_scores(test, alerts):
     return out
 
 
+def load_spot_links(path=UPSTREAM):
+    """{overflow id: {area: set of spot ids}} from the river mapping: "3 km" is
+    every overflow within 3 km in a straight line; "3 km + upstream" adds the
+    ones up rivers and harbour channels (to 20 km along the water). {} if the
+    mapping file is missing."""
+    links = defaultdict(lambda: {a: set() for a in SPOT_AREAS})
+    for r in read(path) if Path(path).exists() else []:
+        try:
+            km = float(r["km"])
+        except (TypeError, ValueError):
+            km = None
+        oid, spot = r["overflow_id"], r["spot_id"]
+        links[oid]["3 km + upstream"].add(spot)
+        if km is not None and km <= NEAR_KM:
+            links[oid]["3 km"].add(spot)
+    return dict(links)
+
+
+def spot_scores(test, alerts, links):
+    """Scores per spot and block instead of per overflow: a spot "spills" in a
+    block if any linked overflow we observed spilled, and is alerted if any of
+    them was alerted. Returns {area: {method: scores (+ "spots")}}."""
+    out = {}
+    for area in SPOT_AREAS:
+        y, a = {}, {m: {} for m in alerts}
+        for i, r in enumerate(test):
+            for spot in links.get(r["key"][1], {}).get(area, ()):
+                k = (spot, r["block"])
+                y[k] = y.get(k, False) or bool(r["y"])
+                for m, al in alerts.items():
+                    a[m][k] = a[m].get(k, False) or bool(al[i])
+        keys = sorted(y)
+        n_spots = len({k[0] for k in keys})
+        out[area] = {m: {"spots": n_spots, **scores([y[k] for k in keys], [a[m][k] for k in keys])}
+                     for m in alerts}
+    return out
+
+
 def split_days(rows, min_days=2):
     """Hold out the last ~30% of days *within each nation*, so a nation whose
     clean data starts later (Scotland) still has training days. Nations with
@@ -435,7 +481,7 @@ def fit_methods(train, test):
 METHOD_ORDER = ("persistence", "rain model", "own threshold", "either", "perfect rain")
 
 
-def evaluate(rows, test_days):
+def evaluate(rows, test_days, links=None):
     train = [r for r in rows if not is_test(r, test_days)]
     test = [r for r in rows if is_test(r, test_days)]
     if not train or not test or not any(r["y"] for r in train):
@@ -445,12 +491,16 @@ def evaluate(rows, test_days):
     out = {"train_rows": len(train), "test_rows": len(test), **info}
     out["results"] = [(m, scores(yte, alerts[m])) for m in METHOD_ORDER]
     out["groups"] = group_scores(test, {m: alerts[m] for m in GROUP_METHODS})
+    if links:
+        out["spots"] = spot_scores(test, {m: alerts[m] for m in GROUP_METHODS}, links)
     return out
 
 
-def evaluate_daily(rows, min_train_days=None, methods=("persistence", "rain model", "own threshold")):
+def evaluate_daily(rows, min_train_days=None, methods=("persistence", "rain model", "own threshold"),
+                   links=None, spots_out=None):
     """Day-by-day test: each day is scored by models trained only on the days
-    before it. Returns [(day, train_days, mean rain mm that day, {method: scores})]."""
+    before it. Returns [(day, train_days, mean rain mm that day, {method: scores})].
+    With `links` and a `spots_out` list, also appends (day, spot_scores) per day."""
     min_train_days = DAILY_MIN_TRAIN_DAYS if min_train_days is None else min_train_days
     days = sorted({r["block"].date() for r in rows})
     out = []
@@ -466,7 +516,24 @@ def evaluate_daily(rows, min_train_days=None, methods=("persistence", "rain mode
         # average rain per overflow over the day (the four 6-hour blocks)
         rain_mm = round(float(np.mean([r.get("block_rain", 0.0) for r in test])) * 24 / BLOCK_H, 1)
         out.append((d, i, rain_mm, {m: scores(yte, alerts[m]) for m in methods}))
+        if links and spots_out is not None:
+            spots_out.append((d, spot_scores(test, {m: alerts[m] for m in methods}, links)))
     return out
+
+
+def pooled_spots(spot_days, area, method):
+    """Spot-level scores summed over the days of a day-by-day test."""
+    tot = defaultdict(int)
+    spots = 0
+    for _, by in spot_days:
+        s = by[area][method]
+        spots = max(spots, s["spots"])
+        for k in ("rows", "spill_blocks", "alerts", "hits", "misses", "false_alarms"):
+            tot[k] += s[k]
+    h, m, f = tot["hits"], tot["misses"], tot["false_alarms"]
+    return {"spots": spots, **tot, "hit_rate": round(h / (h + m), 3) if h + m else "",
+            "false_alarm_share": round(f / (h + f), 3) if h + f else "",
+            "csi": round(h / (h + m + f), 3) if h + m + f else ""}
 
 
 def pooled(daily, method):
@@ -504,14 +571,16 @@ def main():
                "overflows": len(overflows), "excluded": defaultdict(int), "leads": {}}
     for reason in excluded.values():
         summary["excluded"][reason] += 1
-    out_rows, group_rows, daily_rows = [], [], []
+    links = load_spot_links()
+    summary["spot_links"] = len(links)
+    out_rows, group_rows, daily_rows, spot_rows = [], [], [], []
     for lead in LEADS:
         rows = build_rows(overflows, rains, t0, first_run, last_run, lead)
         rows, test_days, nations = split_days(rows)
         if "England" not in nations:
             print(f"lead {lead} h: not enough days yet")
             continue
-        ev = evaluate(rows, test_days)
+        ev = evaluate(rows, test_days, links)
         if not ev:
             print(f"lead {lead} h: not enough spills to fit")
             continue
@@ -527,8 +596,21 @@ def main():
         for (group_by, g), by_method in ev["groups"].items():
             for method, s in by_method.items():
                 group_rows.append({"lead_h": lead, "group_by": group_by, "group": g, "method": method, **s})
-        summary["leads"][lead] = {k: v for k, v in ev.items() if k not in ("results", "groups")}
-        daily = evaluate_daily(rows)
+        for area, by_method in ev.get("spots", {}).items():
+            for method, s in by_method.items():
+                spot_rows.append({"lead_h": lead, "test": "hold-out", "area": area, "method": method, **s})
+        summary["leads"][lead] = {k: v for k, v in ev.items() if k not in ("results", "groups", "spots")}
+        spot_days = []
+        daily = evaluate_daily(rows, links=links, spots_out=spot_days)
+        if spot_days:
+            for area in SPOT_AREAS:
+                for method in spot_days[0][1][area]:
+                    spot_rows.append({"lead_h": lead, "test": "day by day", "area": area, "method": method,
+                                      **pooled_spots(spot_days, area, method)})
+            print("  spots, day by day: " + "; ".join(
+                f"{area}: " + ", ".join(f"{m} {pooled_spots(spot_days, area, m)['csi']}"
+                                        for m in ("persistence", "rain model"))
+                for area in SPOT_AREAS))
         for d, n_train, rain_mm, by in daily:
             for method, s in by.items():
                 daily_rows.append({"lead_h": lead, "day": str(d), "method": method, "train_days": n_train,
@@ -549,6 +631,10 @@ def main():
         w = csv.DictWriter(fh, fieldnames=DAILY_FIELDS)
         w.writeheader()
         w.writerows(daily_rows)
+    with (OUT / "model_spots.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=SPOT_FIELDS)
+        w.writeheader()
+        w.writerows(spot_rows)
     (OUT / "model_summary.json").write_text(json.dumps(summary, indent=1, default=str))
     print(f"Excluded overflows: {dict(summary['excluded'])}")
     return 0

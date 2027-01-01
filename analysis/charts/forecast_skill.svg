@@ -11,38 +11,38 @@
 <text x="42" y="74.0" text-anchor="end" fill="#555">0.75</text>
 <line x1="48" x2="538" y1="30" y2="30" stroke="#e3e7ee"/>
 <text x="42" y="34" text-anchor="end" fill="#555">1</text>
-<rect x="63.0" y="157.68" width="22" height="32.32" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.20</title></rect>
-<text x="74.0" y="153.68" text-anchor="middle" font-size="10" fill="#333">0.20</text>
-<rect x="89.0" y="158.8" width="22" height="31.200000000000003" fill="#1f5fa8"><title>Rain forecast model: 0.20</title></rect>
-<text x="100.0" y="154.8" text-anchor="middle" font-size="10" fill="#333">0.20</text>
-<rect x="115.0" y="153.51999999999998" width="22" height="36.480000000000004" fill="#e07a1f"><title>Each overflow's own rain trigger: 0.23</title></rect>
-<text x="126.0" y="149.51999999999998" text-anchor="middle" font-size="10" fill="#333">0.23</text>
-<rect x="141.0" y="159.44" width="22" height="30.560000000000002" fill="#2a9d8f"><title>Either of the two: 0.19</title></rect>
-<text x="152.0" y="155.44" text-anchor="middle" font-size="10" fill="#333">0.19</text>
-<rect x="167.0" y="153.04" width="22" height="36.96" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.23</title></rect>
-<text x="178.0" y="149.04" text-anchor="middle" font-size="10" fill="#333">0.23</text>
+<rect x="63.0" y="142.8" width="22" height="47.199999999999996" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.29</title></rect>
+<text x="74.0" y="138.8" text-anchor="middle" font-size="10" fill="#333">0.29</text>
+<rect x="89.0" y="144.88" width="22" height="45.12" fill="#1f5fa8"><title>Rain forecast model: 0.28</title></rect>
+<text x="100.0" y="140.88" text-anchor="middle" font-size="10" fill="#333">0.28</text>
+<rect x="115.0" y="149.68" width="22" height="40.32" fill="#e07a1f"><title>Each overflow's own rain trigger: 0.25</title></rect>
+<text x="126.0" y="145.68" text-anchor="middle" font-size="10" fill="#333">0.25</text>
+<rect x="141.0" y="149.36" width="22" height="40.64" fill="#2a9d8f"><title>Either of the two: 0.25</title></rect>
+<text x="152.0" y="145.36" text-anchor="middle" font-size="10" fill="#333">0.25</text>
+<rect x="167.0" y="138.48" width="22" height="51.52" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.32</title></rect>
+<text x="178.0" y="134.48" text-anchor="middle" font-size="10" fill="#333">0.32</text>
 <text x="126.0" y="208" text-anchor="middle">same day</text>
-<rect x="223.0" y="167.12" width="22" height="22.88" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.14</title></rect>
-<text x="234.0" y="163.12" text-anchor="middle" font-size="10" fill="#333">0.14</text>
-<rect x="249.0" y="160.24" width="22" height="29.759999999999998" fill="#1f5fa8"><title>Rain forecast model: 0.19</title></rect>
-<text x="260.0" y="156.24" text-anchor="middle" font-size="10" fill="#333">0.19</text>
-<rect x="275.0" y="154.0" width="22" height="36.0" fill="#e07a1f"><title>Each overflow's own rain trigger: 0.23</title></rect>
-<text x="286.0" y="150.0" text-anchor="middle" font-size="10" fill="#333">0.23</text>
-<rect x="301.0" y="161.52" width="22" height="28.479999999999997" fill="#2a9d8f"><title>Either of the two: 0.18</title></rect>
-<text x="312.0" y="157.52" text-anchor="middle" font-size="10" fill="#333">0.18</text>
-<rect x="327.0" y="157.51999999999998" width="22" height="32.480000000000004" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.20</title></rect>
-<text x="338.0" y="153.51999999999998" text-anchor="middle" font-size="10" fill="#333">0.20</text>
+<rect x="223.0" y="163.92" width="22" height="26.080000000000002" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.16</title></rect>
+<text x="234.0" y="159.92" text-anchor="middle" font-size="10" fill="#333">0.16</text>
+<rect x="249.0" y="146.64" width="22" height="43.36" fill="#1f5fa8"><title>Rain forecast model: 0.27</title></rect>
+<text x="260.0" y="142.64" text-anchor="middle" font-size="10" fill="#333">0.27</text>
+<rect x="275.0" y="158.96" width="22" height="31.04" fill="#e07a1f"><title>Each overflow's own rain trigger: 0.19</title></rect>
+<text x="286.0" y="154.96" text-anchor="middle" font-size="10" fill="#333">0.19</text>
+<rect x="301.0" y="160.88" width="22" height="29.119999999999997" fill="#2a9d8f"><title>Either of the two: 0.18</title></rect>
+<text x="312.0" y="156.88" text-anchor="middle" font-size="10" fill="#333">0.18</text>
+<rect x="327.0" y="143.28" width="22" height="46.72" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.29</title></rect>
+<text x="338.0" y="139.28" text-anchor="middle" font-size="10" fill="#333">0.29</text>
 <text x="286.0" y="208" text-anchor="middle">1 day ahead</text>
-<rect x="383.0" y="165.52" width="22" height="24.48" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.15</title></rect>
-<text x="394.0" y="161.52" text-anchor="middle" font-size="10" fill="#333">0.15</text>
-<rect x="409.0" y="165.04" width="22" height="24.96" fill="#1f5fa8"><title>Rain forecast model: 0.16</title></rect>
-<text x="420.0" y="161.04" text-anchor="middle" font-size="10" fill="#333">0.16</text>
-<rect x="435.0" y="155.76" width="22" height="34.24" fill="#e07a1f"><title>Each overflow's own rain trigger: 0.21</title></rect>
-<text x="446.0" y="151.76" text-anchor="middle" font-size="10" fill="#333">0.21</text>
-<rect x="461.0" y="161.84" width="22" height="28.159999999999997" fill="#2a9d8f"><title>Either of the two: 0.18</title></rect>
-<text x="472.0" y="157.84" text-anchor="middle" font-size="10" fill="#333">0.18</text>
-<rect x="487.0" y="163.6" width="22" height="26.400000000000002" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.17</title></rect>
-<text x="498.0" y="159.6" text-anchor="middle" font-size="10" fill="#333">0.17</text>
+<rect x="383.0" y="168.72" width="22" height="21.28" fill="#8a94a6"><title>Spilling now / spilled in last 24 h: 0.13</title></rect>
+<text x="394.0" y="164.72" text-anchor="middle" font-size="10" fill="#333">0.13</text>
+<rect x="409.0" y="152.88" width="22" height="37.120000000000005" fill="#1f5fa8"><title>Rain forecast model: 0.23</title></rect>
+<text x="420.0" y="148.88" text-anchor="middle" font-size="10" fill="#333">0.23</text>
+<rect x="435.0" y="165.36" width="22" height="24.64" fill="#e07a1f"><title>Each overflow's own rain trigger: 0.15</title></rect>
+<text x="446.0" y="161.36" text-anchor="middle" font-size="10" fill="#333">0.15</text>
+<rect x="461.0" y="166.16" width="22" height="23.84" fill="#2a9d8f"><title>Either of the two: 0.15</title></rect>
+<text x="472.0" y="162.16" text-anchor="middle" font-size="10" fill="#333">0.15</text>
+<rect x="487.0" y="150.32" width="22" height="39.68" fill="#c9d6ea"><title>Rain model with perfect rain forecast: 0.25</title></rect>
+<text x="498.0" y="146.32" text-anchor="middle" font-size="10" fill="#333">0.25</text>
 <text x="446.0" y="208" text-anchor="middle">2 days ahead</text>
 <rect x="48" y="226" width="12" height="12" fill="#8a94a6"/>
 <text x="66" y="236">Spilling now / spilled in last 24 h</text>

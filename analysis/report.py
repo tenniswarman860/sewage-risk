@@ -143,6 +143,7 @@ def main():
 
     L.extend(model_section())
     L.extend(daily_section())
+    L.extend(spot_section())
     L.extend(group_section())
 
     L.append("## Next steps")
@@ -348,6 +349,41 @@ def daily_section(path=OUT / "model_daily.csv"):
         L.append("")
     L.append("Numbers are CSI (higher is better). Rain is Open-Meteo's best estimate of what actually fell that "
              "day, averaged over the overflows scored.")
+    L.append("")
+    return L
+
+
+def spot_section(path=OUT / "model_spots.csv"):
+    """Scores per bathing water (what the site shows) rather than per overflow."""
+    rows = read(path) if path.exists() else []
+    rows = [r for r in rows if r["test"] == "day by day"]
+    if not rows:
+        return []
+    L = ["### Per bathing water (what the website shows)", ""]
+    L.append("The same calls, scored per bathing water instead of per overflow: a site counts as having a "
+             "spill in a 6-hour block if any of its overflows spilled, and as alerted if any of them was "
+             "alerted. Scored twice: with only the overflows within 3 km, and adding those up rivers and "
+             "harbour channels that flow to it (up to 20 km along the water, from the river mapping). "
+             "Day-by-day test, all days pooled.")
+    L.append("")
+    L.append("| When the call is made | Overflows counted | Sites | Site-blocks with a spill | Spilling now | "
+             "Rain model | Own rain trigger |")
+    L.append("|---|---|---:|---:|---:|---:|---:|")
+    by = {}
+    for r in rows:
+        by.setdefault((int(r["lead_h"]), r["area"]), {})[r["method"]] = r
+    fmt = lambda r: (f"{float(r['csi']):.2f} ({float(r['hit_rate']) * 100:.0f}% caught, "
+                     f"{float(r['false_alarm_share']) * 100:.0f}% false)") if r and r["csi"] != "" else "–"
+    for (lead, area), ms in sorted(by.items()):
+        when = "Start of block" if lead == 0 else f"{lead // 24} day{'s' if lead > 24 else ''} before"
+        any_r = next(iter(ms.values()))
+        L.append(f"| {when} | {area} | {int(any_r['spots'])} | {int(any_r['spill_blocks']):,} | "
+                 + " | ".join(fmt(ms.get(m)) for m in ("persistence", "rain model", "own threshold")) + " |")
+    L.append("")
+    L.append("CSI (higher is better), with the share of spill blocks caught and the share of alerts that were "
+             "false. Adding upstream overflows changes what counts as a spill at a site (more site-blocks "
+             "have one), so compare methods within a row rather than the two rows with each other. Sites "
+             "with no overflow scored (Wales, Northern Ireland, or none nearby) are left out.")
     L.append("")
     return L
 

@@ -148,6 +148,55 @@ class Model(unittest.TestCase):
         self.assertEqual(self.m.pooled(daily, "persistence")["hits"], 0)
 
 
+@unittest.skipIf(np is None, "numpy not installed")
+class SpotLevel(unittest.TestCase):
+    """Scores per bathing water: any linked overflow spilling / alerted."""
+
+    def test_links_from_mapping(self):
+        import csv
+        import tempfile
+        import model
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "upstream.csv"
+            with p.open("w", newline="") as fh:
+                w = csv.writer(fh)
+                w.writerow(["spot_id", "overflow_id", "how", "river_km", "km", "river"])
+                w.writerow(["B1", "O1", "near", "", "2.5", ""])
+                w.writerow(["B1", "O2", "river", "1.2", "1.0", "Arun"])      # upstream but inside 3 km
+                w.writerow(["B1", "O3", "river", "12.0", "8.0", "Arun"])     # upstream only
+                w.writerow(["B2", "O1", "near", "", "2.9", ""])
+            links = model.load_spot_links(p)
+            self.assertEqual(links["O1"], {"3 km": {"B1", "B2"}, "3 km + upstream": {"B1", "B2"}})
+            self.assertEqual(links["O2"]["3 km"], {"B1"})
+            self.assertEqual(links["O3"], {"3 km": set(), "3 km + upstream": {"B1"}})
+            self.assertEqual(model.load_spot_links(Path(d) / "missing.csv"), {})
+
+    def test_any_overflow_counts_once_per_spot_block(self):
+        import model
+        b1, b2 = T0, T0 + 6 * H
+        links = {"O1": {"3 km": {"S"}, "3 km + upstream": {"S"}},
+                 "O2": {"3 km": set(), "3 km + upstream": {"S"}}}
+        test = [{"key": ("Co", "O1"), "block": b1, "y": 0}, {"key": ("Co", "O2"), "block": b1, "y": 1},
+                {"key": ("Co", "O1"), "block": b2, "y": 1}, {"key": ("Co", "O2"), "block": b2, "y": 1},
+                {"key": ("Co", "X9"), "block": b2, "y": 1}]                      # not linked to any spot
+        alerts = {"rain model": np.array([1, 0, 1, 1, 0], bool), "persistence": np.array([0, 0, 0, 1, 1], bool)}
+        out = model.spot_scores(test, alerts, links)
+        near, up = out["3 km"], out["3 km + upstream"]
+        # 3 km: block 1 no spill but alerted (false alarm), block 2 spill + alert (hit)
+        self.assertEqual((near["rain model"]["rows"], near["rain model"]["hits"], near["rain model"]["false_alarms"]), (2, 1, 1))
+        self.assertEqual((near["persistence"]["hits"], near["persistence"]["misses"]), (0, 1))
+        # with upstream: O2's spill makes block 1 a spill too; persistence catches block 2 via O2
+        self.assertEqual((up["rain model"]["spill_blocks"], up["rain model"]["hits"], up["rain model"]["false_alarms"]), (2, 2, 0))
+        self.assertEqual((up["persistence"]["hits"], up["persistence"]["misses"], up["persistence"]["spots"]), (1, 1, 1))
+
+    def test_pooled_spots(self):
+        import model
+        day = {"3 km": {"m": {"spots": 3, "rows": 4, "spill_blocks": 2, "alerts": 2, "hits": 1, "misses": 1,
+                              "false_alarms": 1}}}
+        p = model.pooled_spots([(None, day), (None, day)], "3 km", "m")
+        self.assertEqual((p["rows"], p["hits"], p["csi"], p["spots"]), (8, 2, 0.333, 3))
+
+
 class WaterKind(unittest.TestCase):
     def test_kinds(self):
         if np is None:

@@ -42,5 +42,30 @@ class GroupTable(unittest.TestCase):
         self.assertIn("rain model better", L[2])
 
 
+class SpotSection(unittest.TestCase):
+    def test_table_from_day_by_day_rows(self):
+        import csv
+        fields = ["lead_h", "test", "area", "method", "spots", "rows", "spill_blocks", "alerts", "hits",
+                  "misses", "false_alarms", "hit_rate", "false_alarm_share", "csi"]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "model_spots.csv"
+            with p.open("w", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=fields)
+                w.writeheader()
+                for area in ("3 km", "3 km + upstream"):
+                    for m, c in (("persistence", "0.2"), ("rain model", "0.3"), ("own threshold", "")):
+                        for test in ("hold-out", "day by day"):
+                            w.writerow({"lead_h": "24", "test": test, "area": area, "method": m, "spots": "9",
+                                        "rows": "50", "spill_blocks": "1200", "alerts": "5", "hits": "1",
+                                        "misses": "1", "false_alarms": "1", "hit_rate": "0.5",
+                                        "false_alarm_share": "0.6", "csi": c})
+            L = report.spot_section(p)
+            rows = [x for x in L if x.startswith("| 1 day before")]
+            self.assertEqual(len(rows), 2)                  # one per area, hold-out rows ignored
+            self.assertIn("| 3 km + upstream | 9 | 1,200 | 0.20 (50% caught, 60% false) | 0.30", rows[1])
+            self.assertTrue(rows[0].endswith("| – |"))
+            self.assertEqual(report.spot_section(Path(d) / "none.csv"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
