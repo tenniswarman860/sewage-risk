@@ -44,6 +44,17 @@ RAIN_FIELDS = ["run_at", "spot", "past48_mm", "next24_mm", "next48_mm"]
 # A feed returning fewer than this share of its last known overflows is
 # treated as a failed (partial) response for that hour.
 SHRINK_LIMIT = 0.9
+# An overflow missing from a working feed is kept as unknown (status -1) until it
+# has been unknown this long, then dropped (most likely decommissioned).
+MISSING_DROP_DAYS = 7
+
+
+def _parse_time(text):
+    try:
+        d = dt.datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return d.replace(tzinfo=dt.timezone.utc) if d.tzinfo is None else d
 
 
 def iso(d):
@@ -377,6 +388,15 @@ def main():
                                    "(partial or inconsistent response?)")
             for r in rows:
                 current[(company, r["id"])] = {k: str(v) for k, v in r.items()}
+            # Overflows the feed reported before but left out this hour (United
+            # Utilities, 1 Jan 2027: 176 of ~2,300): keep them as unknown rather than
+            # dropping them, which made them reappear as "new" the next hour.
+            for key, r in old.items():
+                if key[0] == company and key not in current:
+                    since = _parse_time(r["status_start"]) if r["status"] == "-1" else None
+                    if since and now - since > dt.timedelta(days=MISSING_DROP_DAYS):
+                        continue      # unknown for a week and gone from the feed: decommissioned
+                    current[key] = {**r, "status": "-1", "status_start": r["status_start"] if since else stamp}
             ok.append(company)
         except Exception as e:
             failed.append(company)

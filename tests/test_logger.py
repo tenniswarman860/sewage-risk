@@ -174,6 +174,49 @@ class MainRun(unittest.TestCase):
         month = f"{dt.datetime.now(UTC):%Y-%m}.csv"
         self.assertEqual([e["change"] for e in self.read(f"events/{month}")], [])   # T1: first run, no "new"
 
+    def test_missing_overflows_kept_as_unknown_not_new(self):
+        """A working feed leaves out a few overflows for an hour (United Utilities, 1 Jan 2027)."""
+        row = lambda i, st="0": {"company": "Southern Water", "id": f"S{i}", "status": st,  # noqa: E731
+                                 "status_start": "", "event_start": "", "event_end": "",
+                                 "lat": 50.8, "lon": -0.8, "water": "Sea"}
+        full = [row(i) for i in range(19)] + [row(19, "1")]
+        month = f"{dt.datetime.now(UTC):%Y-%m}.csv"
+        self.run_with([], full, NOW)
+        self.run_with([], full[:18], NOW + H)                 # S18, S19 missing (18 of 20 > 90%)
+        state = {r["id"]: r for r in self.read("state.csv")}
+        self.assertEqual(len(state), 20)
+        self.assertEqual((state["S18"]["status"], state["S19"]["status"]), ("-1", "-1"))
+        self.assertTrue(state["S19"]["status_start"])           # unknown since this run
+        self.run_with([], full[:18], NOW + 2 * H)             # still missing: kept, no new rows
+        self.run_with([], full, NOW + 3 * H)                  # back
+        state = {r["id"]: r for r in self.read("state.csv")}
+        self.assertEqual((state["S18"]["status"], state["S19"]["status"]), ("0", "1"))
+        changes = [(e["id"], e["change"]) for e in self.read(f"events/{month}")]
+        self.assertEqual(changes, [("S18", "offline"), ("S19", "offline"),
+                                   ("S18", "back_online"), ("S19", "spill_start")])
+        self.assertNotIn("new", {c for _, c in changes})
+
+    def test_missing_for_a_week_dropped(self):
+        row = lambda i: {"company": "Southern Water", "id": f"S{i}", "status": "0",  # noqa: E731
+                         "status_start": "", "event_start": "", "event_end": "",
+                         "lat": 50.8, "lon": -0.8, "water": "Sea"}
+        full = [row(i) for i in range(20)]
+        self.run_with([], full, NOW)
+        real_now = dt.datetime.now(UTC).replace(microsecond=0)
+        self.run_with([], full[:19], NOW)
+        self.assertEqual(len(self.read("state.csv")), 20)
+        # pretend S19 has been unknown for 8 days
+        rows = self.read("state.csv")
+        for r in rows:
+            if r["id"] == "S19":
+                r["status_start"] = (real_now - 8 * 24 * H).isoformat()
+        with (self.dir / "state.csv").open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=logger.STATE_FIELDS)
+            w.writeheader()
+            w.writerows(rows)
+        self.run_with([], full[:19], NOW)
+        self.assertEqual(sorted(r["id"] for r in self.read("state.csv")), sorted(f"S{i}" for i in range(19)))
+
 
 if __name__ == "__main__":
     unittest.main()

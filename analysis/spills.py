@@ -152,6 +152,9 @@ def build(runs, events, state):
                         found[s] = {"end": lo + (hi - lo) / 2, "end_source": "bounded",
                                     "end_min": lo, "end_max": hi}
                 found.setdefault(start, {"end": None, "end_source": ""})
+                if found[start]["end"] is None and found[start]["end_source"] == "lost":
+                    # the monitor went quiet mid-spill and came back still spilling: reopen it
+                    found[start] = {"end": None, "end_source": ""}
                 if r["change"] != "state":
                     seen[start] = t(r["run_at"])
                 if start not in opened:

@@ -71,6 +71,17 @@ class Build(unittest.TestCase):
         self.assertEqual((s["status"], s["end_source"], s["end_min"]), ("unknown_end", "lost", ts("01:30")))
         self.assertEqual([(o["start"], o["end"]) for o in off], [(ts("02:15"), "")])
 
+    def test_monitor_back_mid_spill_reopens_it(self):
+        """Missing for an hour while spilling, then back still spilling, then stops."""
+        sp, off = self.build([row("01:30", "spill_start", "A", "1", "01:05", "01:05"),
+                              row("02:30", "offline", "A", "-1", "02:30", "01:05", ""),
+                              row("03:30", "spill_start", "A", "1", "01:05", "01:05"),
+                              row("05:30", "spill_stop", "A", "0", "05:00", "01:05", "")],
+                             [state("A", "0", "05:00", "01:05", "")])
+        s = sp[("A", "01:05")]
+        self.assertEqual((s["status"], s["end_source"], s["end"]), ("ended", "poll", ts("05:00")))
+        self.assertEqual([(o["start"], o["end"]) for o in off], [(ts("02:30"), ts("03:30"))])
+
     def test_ongoing_and_pre_window(self):
         sp, _ = self.build([row("06:30", "spill_start", "B", "1", "06:00", "06:00")],
                            [state("B", "1", "06:00", "06:00"),
